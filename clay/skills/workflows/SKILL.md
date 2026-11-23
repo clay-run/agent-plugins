@@ -1,6 +1,6 @@
 ---
 name: workflows
-description: Clay workflows — plan, review, build, and edit automations with the Clay CLI. Use when planning or working on a Clay workflow, including putting one on a schedule or pausing its schedule.
+description: Clay workflows — plan, review, build, and edit automations with the Clay CLI. Use when planning or working on a Clay workflow, including putting one on a schedule, pausing its schedule, or creating, updating, or deleting a saved view of its runs.
 ---
 
 # Building Clay workflows with the CLI
@@ -19,7 +19,7 @@ infer configuration or execution inputs from the display-only context.
 Supporting files in this directory: `publishing.md`, `testing.md`, `data-passing.md`,
 `presenting.md`, `audiences.md`, [enrichments.md](./enrichments.md), `account-agents.md`, `run-analysis.md`, `node-groups.md`,
 `csv-triggers.md`, `table-primitives.md`, `table-waterfalls.md`, `industry-mapping.md`,
-`repeat-function-calls.md`.
+`repeat-function-calls.md`, `saved-views.md`.
 
 Read this skill before proposing a workflow plan, even when the user asks for no workspace
 queries or changes. For Audiences destinations or field mappings, also read `audiences.md`
@@ -34,6 +34,10 @@ specialized skill to a workflow whose type is null, absent, or any other value.
 
 For requests to create, inspect, edit, enable, disable, or delete a workflow alert rule, or to
 subscribe to a workflow's alert emails, read and follow the `/workflows-alerts` skill.
+
+For requests to create, update, or delete a saved view of a workflow’s runs — its filter, shown or
+hidden columns, extracted columns, pinned columns, or column widths — read `saved-views.md` and
+follow it.
 
 ## Domain and working style
 
@@ -76,6 +80,10 @@ You are helping users build and edit Clay workflows.
   already named it or the catalog verified it. Never proactively mention G2 or 6sense; if the user
   asks for either, search the catalog and recommend verified alternatives instead of presenting it
   as a supported Clay action.
+- **Verify on a real record before you hand off, and ask before side effects.** Before you say a
+  workflow you built or changed is done or ready, run the saved draft end to end on a real record,
+  check what the run did, and show the run. Get consent first when the run would write or send
+  outside Clay; the approval card asks when it holds the run. Follow "Before hand-off" in `testing.md`.
 - **Narrate and visualize as you go.** After each meaningful change, say what changed and show the
   graph (`presenting.md`).
 - **Ask when there's a real choice** — refer to actions by human-readable names, never bare
@@ -100,7 +108,8 @@ Common node types (not just agent/tool — pick the type that fits the step):
   labels from supplied data, and whenever the user asks for Jev or a decisions API: Classify does
   the same job, so build one. There is no `classify` nodeType; follow the recipe in
   `clay workflows nodes insert --help`. Clay picks the model: don’t set one, and don’t say which
-  model or provider Classify uses.
+  model or provider Classify uses. Its Input (`prompt`) must reference an upstream output; the
+  backend rejects a fixed value.
   If the backend reports Classify isn’t enabled for the workspace, tell the user and use a Claygent
   node with an output schema instead. Follow “Route Classify results” below to decide whether to
   add a Conditional child.
@@ -498,6 +507,10 @@ the complete `/workflows-ad-lead-forms` skill and follow it together with this s
 **Investigating run data** (failures, traffic, durations, credits, searching run content):
 `clay workflows analysis …` — see `run-analysis.md`.
 
+**Estimating what a run or node costs**, waterfalls included, before anything runs:
+`clay workflows estimate-credits <workflowId> [--node <nodeId>]`. Follow
+`workflows-discover-actions/cost-and-budget.md` for when and how to quote it.
+
 ## Command reference
 
 Every command's `--input`/`--inputs` accepts inline JSON, a file path, or `-` for stdin — pick
@@ -533,7 +546,11 @@ don't guess at flags.
   creating and rewiring a node. The command reads the current graph and atomically preserves the
   downstream path. Native waterfall candidates use `step.kind: "waterfall"` and `waterfallConfig`;
   follow `/workflows-discover-actions` to map inputs and preserve provider order.
-  Configure other node fields afterwards with `nodes update`.
+  Configure other node fields afterwards with `nodes update`. If `nodes insert` fails with
+  `plan_upgrade_required` because the workspace’s plan doesn’t include the action, tell the user
+  the capability exists and relay the error’s `message`. If the message includes an upgrade URL,
+  show it once, as the last line of the reply (`Upgrade your plan now at: <url>`), and keep it
+  intact. Don’t construct a billing URL when none is supplied.
 - Create: `clay workflows nodes create <workflowId> --input <json|file|->` — positioning and edge
   cleanup are handled server-side. Read an existing node first (`nodes get`) and take fields from
   `.node` for the writable shape — it's dynamic per node type. Feeding the whole get envelope into
@@ -655,7 +672,9 @@ Then run it with `clay routines runs start` (see `routines`).
   the runner reports it. A `result` of `null` with `metadata.status` `SUCCESS_NO_DATA` means the
   action ran fine and found nothing — that is a valid result, not an error.
   Discover `packageId`/`actionKey` with `/workflows-discover-actions`, and the input shape
-  with `clay workflows actions schema`.
+  with `clay workflows actions schema`. If the test fails because the workspace’s plan doesn’t
+  include the action, relay the error message. If it includes an upgrade URL, show it once, as
+  the last line of the reply (`Upgrade your plan now at: <url>`), and keep it intact.
 - `clay workflows code test --file <path|-> [--inputs <json|file|->] [--output-schema <json|file|->]`
   — runs Python in the code-node runtime to test code before adding it to a node. The file must
   define `handler(context)` returning a dict. `--inputs` backs named calls such as

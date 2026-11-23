@@ -414,9 +414,8 @@ the workspace — that is a workspace-config answer for the user, not something 
 retry.
 
 When a `clay audiences` query returns `plan_upgrade_required`, explain the plan
-restriction. If the error’s `message` includes an upgrade URL, make it extremely
-prominent: near the top of the reply and again as the last line (`Upgrade your
-plan now at: <url>`). Keep the URL intact, including its attribution. If the
+restriction. If the error’s `message` includes an upgrade URL, show it once, as
+the last line of the reply (`Upgrade your plan now at: <url>`). Keep the URL intact, including its attribution. If the
 error says to contact support or an account admin, lead with that path and still
 add the upgrade line when the error supplies a link, so they can self-serve if
 they prefer. If no link is supplied, relay the error’s guidance without
