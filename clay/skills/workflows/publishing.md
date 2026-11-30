@@ -31,6 +31,8 @@ If `clay workflows triggers update --help` doesn't list `--resume-paused-runs`, 
 predates it: resume the trigger on its own, then ask the user to resume its paused runs from the
 trigger in Clay, with "Also resume all paused runs from this trigger" in the Resume trigger dialog.
 
+If pausing a trigger leaves no automatic triggers active, the published workflow also pauses its linked active sequences, even if a manual trigger is available. If the user wants to restart sending, resume each sequence separately with `clay sequences resume <sequence-id>` when that command is available. Otherwise, ask the user to resume it in Sequencer.
+
 A trigger's `dataSource` is also outside draft vs live. It configures the source that feeds the
 trigger, which is not part of the workflow's versions, so changing it with `triggers update`
 applies **immediately**, with no publish: a live trigger's next run (scheduled or requested)

@@ -130,8 +130,11 @@ clay searches query-mode create --query '<query>'
 ### Paging
 
 `run` returns `{ "data": [ ... ], "hasMore": <boolean>, "periodQuota"?: { "limit", "used",
-"remaining", "resetsAt" } }`. `--limit` is the page size. `periodQuota` appears on
+"remaining", "resetsAt", "displayMessage"? } }`. `--limit` is the page size. `periodQuota` appears on
 successful `run` responses only — not on `create`; do not invent values.
+If `periodQuota.displayMessage` is present and includes an upgrade URL, convey its guidance
+to the user and show the link prominently, once, as the last line of the reply. Keep the URL
+intact, including its attribution, and don’t construct a billing URL when none is supplied.
 Reuse the same `searchId`; each call returns the next page. Continue while `hasMore` is
 `true`, but after every `run` that returns `periodQuota`, apply **Warn before
 near-exhaustion** below before the next page. Stop when `hasMore` is `false`, or when the

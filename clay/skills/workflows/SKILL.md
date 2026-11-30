@@ -116,15 +116,18 @@ Common node types (not just agent/tool — pick the type that fits the step):
 - **Claygent (agent) nodes** (`nodeType: "agent"`) — LLM loops with prompts (reasoning,
   research, drafting, summarizing, open-ended classification). Read and follow the complete `/workflows-claygent`
   skill before creating, editing, or running one.
-  - **Create:** send `agentName` and `agentPrompt` **together in the same** `--input` —
-    separate calls can persist a blank prompt. Omit `agentModel` to use the workspace default
-    (Auto where enabled), or set it to the specific model the user requests. One exception: a node
-    you are about to make a Claygent with account context is created bare — see Claygents with account context below.
-  - **Reuse:** `clay claygents list --search <text>` returns regular Claygents (`agentType: null`)
+  - **Create:** send a unique `agentName` and its `agentPrompt` together in the same `--input`.
+    An exact name already used in the workspace is rejected. Omit `agentModel` to use the workspace
+    default (Auto where enabled), or set it to the specific model the user requests. For a new
+    Claygent with account context, follow the account agent workflow below.
+  - **Attach or switch:** `clay claygents list --search <text>` returns regular Claygents (`agentType: null`)
     and Claygents with account context (`agentType: "account"`). Read regular Claygents with `clay claygents get <id>`.
-    Send only `agentClaygentId` (the returned `id`) to attach either kind, then inspect the linked
-    agent with `clay workflows nodes get <workflowId> <nodeId>`. Do not send `agentName` / prompt / model — `agentName` can rewrite that
-    shared prompt. For Claygents with account context, follow `account-agents.md` for selection and input wiring.
+    Send the selected `id` as `agentClaygentId` without other Claygent settings to attach it
+    without saving a version. For Claygents with account context, follow `account-agents.md` for selection and input wiring.
+  - **Edit the attached Claygent:** use `clay workflows nodes update <workflowId> <nodeId>`
+    with only the changed prompt or settings. Omit `agentName` and `agentClaygentId`. Saving an
+    edit to a regular Claygent can make a new version Current immediately, even from an unpublished
+    draft. Other consumers following Current pick it up on subsequent runs.
 - **Tool nodes** (`nodeType: "tool"`) — run a single Clay action or Clay function. (UI may
   label these "Enrich" or "Function".) `tools` may be omitted while drawing an outline; before
   validate/test/publish, set exactly one `tools` entry — either
@@ -543,8 +546,12 @@ don't guess at flags.
 - Insert at a selected target: `clay workflows nodes insert <workflowId> --input <json|file|->` — when
   the current context names a workflow insertion target, pass its `type`, `nodeId`, and optional
   `handleId` through as `target` and describe the new node as `step`. Use this instead of manually
-  creating and rewiring a node. The command reads the current graph and atomically preserves the
-  downstream path. Native waterfall candidates use `step.kind: "waterfall"` and `waterfallConfig`;
+  creating and rewiring a node. For a `conditional-branch` target you construct yourself, read the
+  Conditional node and set `handleId` to its configured rule ID, agentic route ID, or code transition
+  ID. Full branch handles are also accepted (`conditional-rule-<ruleId>`,
+  `conditional-agentic-<routeId>`, `conditional-code-<transitionId>`); use `conditional-default`
+  for Otherwise. Don’t substitute a branch’s display name for its ID. The command reads the current
+  graph and atomically preserves the downstream path. Native waterfall candidates use `step.kind: "waterfall"` and `waterfallConfig`;
   follow `/workflows-discover-actions` to map inputs and preserve provider order.
   Configure other node fields afterwards with `nodes update`. If `nodes insert` fails with
   `plan_upgrade_required` because the workspace’s plan doesn’t include the action, tell the user

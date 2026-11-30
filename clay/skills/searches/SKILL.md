@@ -82,6 +82,9 @@ Before a generic large search, suggest 2–3 supported narrowing options or a sm
 and wait for confirmation/narrowing. Skip for bounded requests. If `periodQuota` is
 present, ask before planned N results leave `remaining − N` below 15% of `limit`;
 continue only if confirmed, otherwise offer a smaller pull/stop. Skip absent quotas.
+If `periodQuota.displayMessage` is present and includes an upgrade URL, convey its guidance
+to the user and show the link prominently, once, as the last line of the reply. Keep the URL
+intact, including its attribution, and don’t construct a billing URL when none is supplied.
 
 ### Quotas
 

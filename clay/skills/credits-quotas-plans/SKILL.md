@@ -50,12 +50,16 @@ clay whoami | jq -r '.workspace.id'
 ## Check what remains
 
 ```bash
-clay credits balance | jq '{ balance, actionExecutionBalance, user }'
+clay credits balance | jq '{ balance, actionExecutionBalance, user, displayMessage }'
 ```
 
 `balance` is the data-credit pool. `actionExecutionBalance` is optional — present
 only on action-execution pricing plans; omit or ignore it when the field is null
 or absent (legacy billing). Plenty of one does not cover the other.
+
+If `displayMessage` is present and includes an upgrade URL, convey its guidance to the user
+and show the link prominently, once, as the last line of the reply. Keep the URL intact,
+including its attribution, and don’t construct a billing URL when none is supplied.
 
 For routine runs, `clay routines get <id>` includes per-item cost estimates.
 When the estimate applies to the configured execution and its counts are known, multiply

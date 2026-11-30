@@ -7,6 +7,8 @@ description: Enrol Audiences people into a Clay sequence (formerly campaign) fro
 
 Before using this skill, read the `clay` entry skill if you haven’t already this session, and follow its access guidance.
 
+For a new workflow step, use `/workflows-add-person-to-sequence` when `add-person-to-sequence` appears in the action catalog. Use this skill for an existing legacy step or a workspace that only offers `enroll-lead-in-sequence`.
+
 If the action is absent from `clay workflows actions list`, this workspace does not have it — say so
 rather than trying to work around it.
 

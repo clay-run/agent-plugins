@@ -67,6 +67,16 @@ If creation returns an error, report it and do not retry automatically. Smartlea
 4. For per-lead activity — replies, out-of-office, bounces, unsubscribes, lead categories, the Campaign events table, or workflows and columns built on it — read `sequences-events` for what each event type means and its quirks.
 5. Unsupported sequence document nodes are returned as raw JSON. Explain them accurately, but treat affected content as read-only rather than guessing a text conversion.
 
+## Remove a lead added by a workflow
+
+For a sequence populated by **Add person to sequence**, the lead list is a saved People segment. Run `clay sequences audience <sequence-id>` and use the returned `segment.id`.
+
+If the workspace supports narrowing managed segments, keep the entire existing filter as one side of an **AND** group and add a condition on the other side that filters out the lead or group of leads the user identified. The workflow source condition must stay enabled and unchanged, with only **AND** groups between it and the root. For example, if the person is uniquely identified by their email, the rule is **(existing filter) AND (Email does not equal person@example.com)**. Keep any existing OR conditions grouped together. This preserves the other leads and the workflow’s ability to add new ones.
+
+Following `/audiences`, read the current filter with `clay audiences get <segment-id>`, then pass the complete combined filter to `clay audiences update <segment-id> --filter ./filter.json`. If the API says “its filter cannot be changed”, stop and tell the user this workspace cannot exclude the person through the lead list yet. If the update returns “Filter can only be narrowed”, re-read the saved filter and check that the edit preserves the required source condition. After saving, verify the person is absent from the lead list.
+
+Once saved, the exclusion applies when a run next selects leads. An enrollment run that already selected the person can still enroll them. Before telling the user the person cannot be enrolled through this list, check whether an in-progress run already selected them. If you cannot verify that, explain that enrollment may still complete. For someone already enrolled, check their enrollment separately before saying delivery has stopped.
+
 ## AI context workflow
 
 `get` shows configured AI-context resources. Use `options` to list resources that can be configured. Neither command returns selected resource content. Use `context resolve` to load the selected content:

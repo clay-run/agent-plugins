@@ -22,16 +22,19 @@ If an existing routine already performs the requested task, use the `/routines` 
 Otherwise build the Claygent workflow here. Read the main `/workflows` skill for graph,
 publishing, testing, and presentation rules.
 
-## Create or reuse the Claygent
+## Create, attach, or edit the Claygent
 
-- To reuse a regular Claygent, find it with `clay claygents list --search <text>` and read it
-  with `clay claygents get <id>` to check its inputs, outputs, and tools. Then set only
-  `agentClaygentId` on the node. Do not also send its name, prompt, model, or outputs.
-- To create one, send `agentName` and `agentPrompt` together in the agent node's first
-  `clay workflows nodes create` call. Omit `agentModel` to use the workspace default (Auto
-  where enabled). Set `agentModel` only when the user requests a specific model, and do not
-  silently substitute a different model. When editing an existing node, omit `agentModel`
-  unless the user asks to change it so the saved model is preserved.
+- To create a Claygent, send a unique `agentName` and its `agentPrompt` together in the
+  `clay workflows nodes create` call. An exact name already used in the workspace is rejected.
+  Omit `agentModel` to use the workspace default (Auto where enabled). Set it only when the
+  user requests a specific model.
+- To attach or switch to a saved Claygent, find its ID with `clay claygents list --search <text>`.
+  For a regular Claygent, use `clay claygents get <id>` to check its inputs, outputs, and tools.
+  Send `agentClaygentId` as the only Claygent field. This attaches the saved Claygent without saving a version.
+- To edit the attached Claygent, use `clay workflows nodes update <workflowId> <nodeId>`
+  and send only the changed prompt or settings. Omit `agentName` and `agentClaygentId`.
+  Saving an edit to a regular Claygent can make a new version Current immediately, even from
+  an unpublished draft. Other consumers following Current pick it up on subsequent runs.
 - Put every prompt variable in top-level `inputSchema.properties`. Wire upstream values with
   `sourceNodeId` and `sourcePath`, then use the property name as `{{variable}}` in the prompt.
 - Set `outputSchema` to a flat field map with a useful description on every field. A

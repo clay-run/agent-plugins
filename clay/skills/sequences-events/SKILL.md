@@ -97,14 +97,17 @@ The lead replied.
 - `links.reply_url` opens this reply in the Sequencer inbox. It is present only when the provider sent both lead ids.
 - A reply stops that lead's sequence and marks the lead as replied, unless the reply is out of office (see below). If
   the sequence setting to pause other leads at the same domain on reply is on, those leads pause too.
-- The table adds reply-only action columns:
-  - `Get rep email` looks up the rep assigned to the mailbox in `sender.email` and returns `repEmail` and
-    `repFullName`. It returns no data when no rep is assigned to that mailbox, or when `sender.email` is not one of
-    the workspace's mailboxes (the swapped case above).
-  - `Forward email` forwards the reply to that `repEmail`.
+- `rep.email` and `rep.name` hold the rep assigned to the sending mailbox, resolved when the reply arrives from
+  whichever participant is not the lead. `rep` is missing when no rep could be resolved for that mailbox.
+- The table adds action columns:
+  - `Forward email` forwards the reply to `rep.email`. On newer tables it runs only when `rep` is present. Older
+    tables also have a `Get rep email` column, which looks up the mailbox's current rep; forwarding falls back to it
+    when `rep` is missing.
   - `Reply to lead email` sends the body written in the `Email reply: Body` column as a reply in the lead's thread.
     It does not run for replies categorized as Out Of Office, Wrong Person, Not Interested, or Do Not Contact.
-  - `Add email to blocklist` blocks the lead's address. Unlike the other three, it can run on every event type.
+  - `Add email to blocklist` blocks the lead's address in every sequence in the workspace. It is enabled only for
+    replies categorized Do Not Contact and for `LEAD_UNSUBSCRIBED`. Opt-out replies such as “no” or “pass” are often
+    categorized Not Interested instead; the user adds those on the Sequencer Blocklist tab.
 
 ### Out of office (OOO)
 
@@ -142,7 +145,8 @@ The email bounced. The bounce message is in `bounce.html` and `bounce.text`, wit
 The lead unsubscribed. They get no more emails, and the lead is marked unsubscribed.
 
 This event comes from the unsubscribe link, which only HTML sequences with the link turned on include. A lead who
-replies asking to stop produces an `EMAIL_REPLY` instead; use `Add email to blocklist` for those.
+replies asking to stop produces an `EMAIL_REPLY` instead. Block those leads with `Add email to blocklist` when the
+reply is categorized Do Not Contact, and on the Sequencer Blocklist tab otherwise.
 
 - `smartlead.lead_id` is usually empty on this event, so match the lead by `lead.email`.
 - `sender` and `recipient` can be missing.
@@ -193,7 +197,8 @@ Custom categories also appear, by name, on `LEAD_CATEGORY_UPDATED`. On `EMAIL_RE
 
 - Filter on `Event type` first. Columns that read type-specific fields are empty on other event types.
 - For "who replied", use `Lead email address`. Do not use `Sender email address`.
-- For "which rep owns this reply", use the `Get rep email` column. Do not use `Sender email address` on its own.
+- For "which rep owns this reply", use `rep.email`. When `rep` is missing, use the `Get rep email` column if the table
+  has one; otherwise say the rep could not be identified. Do not use `Sender email address` on its own.
 - For "real replies", exclude the `Out Of Office` category, and treat an empty category as a real reply.
 - For "did they bounce", check `bounce.is_sender_originated_bounce` is `false` before treating the lead's address
   as bad.
