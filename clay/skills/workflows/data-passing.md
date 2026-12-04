@@ -66,6 +66,23 @@ JSON Schema keeps its own `required` list. Agent nodes read and write flat field
 Workflow function calls are the exception: their `outputSchema` comes from the published
 function and any `outputSchema` edit is rejected.
 
+If you start from a caller step, use `clay workflows nodes get <callerWorkflowId> <nodeId>`
+and read `node.subworkflowId`. Use that ID, not the caller’s ID, for these edits.
+Read the function’s current draft schema and bindings with
+`clay workflows get-outputs <workflowId>`. `clay functions get workflow:<workflowId>`
+shows the published contract, not the draft.
+
+After creating the source nodes, use `clay workflows upsert-outputs <workflowId> --input <json|file|->`
+for additions or edits. Send just the named fields and matching bindings you want to change;
+the other fields and bindings stay intact. Reload with `get-outputs` to verify the change.
+Use `set-outputs` only for intentional full replacement, including removing outputs: it
+deletes all omitted fields and bindings. Check `clay workflows --help` for availability and the
+command’s own help for the payload format.
+
+Tell the user explicitly when the changes were saved to the draft only. Caller steps still use
+the current published contract until the function is published; steps pinned to a specific version
+stay on that version. Do not publish unless the user asks.
+
 **Schema validation happens in two stages.** A malformed schema is rejected when the node is
 created or updated. A valid schema whose values do not match fails when a code or merge node
 runs; other node types store the schema without run-time output checks.
@@ -375,6 +392,54 @@ The input is normalized to the action's own parameters on save, but the binding
 is preserved as long as `inputMappingConfig` references it — so the `{{owner_name}}`
 reference resolves. `nodes get` the node back and confirm both the input ref and the
 mapping persisted.
+
+### Output structure of waterfall nodes
+
+A native waterfall node's outputs are under `result`:
+
+- `$.result.output` is the value the waterfall accepted, such as the work email. It is empty when
+  every provider was tried without success.
+- `$.result.status` is `accepted` or `exhausted`, and `$.result.outputProvider` is the name of the
+  provider whose value was accepted.
+- `$.result.steps.<providerId>` has one entry per configured provider, keyed by the provider's `id`
+  in `waterfallConfig.providers`: `provider` (its label), `outcome`, `providerOutput` (the provider's
+  raw response) and, when the waterfall validates, `validatorOutput`. A provider configured more than
+  once is numbered in its label (`Findymail (1 of 2)`, `Findymail (2 of 2)`), so compare names against
+  `$.result.outputProvider`, which is never numbered, rather than a step's `provider`.
+
+Map `$.result.output` for the waterfall's result. The waterfall stops at the first accepted
+provider, so later providers never run: their step has no `providerOutput` and its `outcome` is
+`not_run`. Map a step only for a field the waterfall itself doesn't return, such as the LinkedIn
+URL one provider sends back with the email, and make the downstream step cope with it being empty.
+
+Address a step by provider ID, which stays the same when providers are renamed or reordered. To
+find a provider's ID, read the waterfall node with `clay workflows nodes get`: its
+`outputSchema.properties.steps.properties` lists each step under its provider ID, with the same
+label as `title` (for example `"wfp_0tp12m19D2ZVmkp7nYe": { "title": "Prospeo", ... }`), and
+`waterfallConfig.providers` lists the same IDs with each provider's action. IDs can contain dashes,
+dots and other characters, so always quote the ID in a path:
+
+```text
+$.result.steps["wfp_0tp12m19D2ZVmkp7nYe"].providerOutput.linkedin_url
+$.result.steps["provider-V1StGXR8_Z5jdHi6B"].providerOutput.linkedin_url
+```
+
+A waterfall saved before steps existed has no `steps` until it is saved again. Don't map
+`$.result.attempts` in new workflows; it is kept only so older mappings keep working.
+
+```json
+{ "sourceNodeId": "wfn_work_email_waterfall", "sourcePath": "$.result.output" }
+```
+
+A repeating (list mode) waterfall has no `result`. Each item's outputs are one element of its
+`$.results` array, with the same fields: `$.results[0].output`, `$.results[0].steps["<providerId>"]`.
+To use every item, point the next Repeat node's `listEntriesRef` at `$.results`, then read the
+current item the way that node type does:
+
+- Tool, function call or waterfall: an `item` mapping, `{ "type": "item", "path": "$.output" }` or a
+  step path such as `$.steps["wfp_0tp12m19D2ZVmkp7nYe"].providerOutput.linkedin_url`.
+- Code: `context.item["output"]`.
+- Agent: `{{__item.output}}` in the prompt.
 
 ### Output structure of enrich (tool) nodes
 

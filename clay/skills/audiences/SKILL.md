@@ -21,6 +21,7 @@ in the workspace yet).
 
 Read this before any audiences work. Supporting references:
 
+- [Export a saved people or company segment to CSV](exports.md).
 - `answering-data-questions.md` — **read this first for any request to count,
   find, or filter existing records.** Before filtering a categorical field, call
   `fields list-values` as described there. Also covers field coverage and when
@@ -165,11 +166,17 @@ clay audiences fields list-values title --entity-type people          # distinct
 - **Discover categorical values before filtering.** Use `fields list-values`
   instead of guessing labels. See `answering-data-questions.md`
   for value discovery and high-cardinality guidance.
-- `create` silently uniquifies a taken name (`"Tier (2)"`) — read the returned
-  `name` and `id` rather than assuming the one you passed.
+- If `fields create` reports a field limit, stop retrying and tell the user which
+  entity and field types have reached the limit. Use the field list to suggest
+  an existing field only if its purpose and data type fit. Alternatively, offer
+  to help review fields of the affected types that the user may no longer need.
+  Wait for the user to choose before reusing, changing, or deleting a field.
+- Field names must be unique within the entity type, ignoring case. Use the
+  returned `id` after a successful create.
 - Before `update --data-type` or `delete`, run `fields segments <fieldId>`: a
   delete rewrites saved filters with those clauses **removed**, changing what
-  those audiences match. Empty `data` means nothing is affected.
+  those audiences match. Empty `data` means no saved audience filter references
+  the field. It may still hold values or be used by a workflow or sync.
 - Default and system fields reject `--name` and `--data-type` changes and cannot
   be deleted; `--hidden`, `--order`, and `--description` still work.
 
@@ -189,21 +196,22 @@ Anything else is workspace-defined — get its id from `fields list`.
 ## Records
 
 ```bash
-clay audiences records search-count --entity-type people --audience-id <id>   # count a scope server-side
-clay audiences records search-ids   --entity-type people --audience-id <id>   # matching ids, --limit per page + .cursor
-clay audiences records get --entity-type people --ids 1,2,3                   # field values, max 100 ids
+clay audiences records search-count --audience-id <id>       # count a saved audience server-side
+clay audiences records search-ids --audience-id <id>         # matching ids, --limit per page + .cursor
+clay audiences records get --entity-type people --ids 1,2,3  # field values, max 100 ids
 ```
 
 Scope for both search commands (`--query`, `--audience-id`, and `--filter` are
 mutually exclusive):
 
-- no scope flag → every record of the entity type
+- no scope flag → every record of the required `--entity-type`
 - `--query <dsl>` → preferred for ad-hoc searches; omit `--entity-type`
   (combining them is an error). Use `count from ...` for `search-count` and
   `select from ...` for `search-ids`. Read `queries.md` before constructing the query
-- `--audience-id <id>` → a saved audience's records
-- `--filter <json|file|->` → AST fallback for unsupported DSL constructs;
-  backend query support does not guarantee the frontend can render the filter.
+- `--audience-id <id>` → a saved audience's records. The ID supplies the entity
+  type. Pass `--entity-type` when known to save a lookup on each page.
+- `--filter <json|file|->` → AST fallback for unsupported DSL constructs. Pass
+  `--entity-type` with the filter. The frontend renders a subset of the filters the backend supports.
 
 Add `--archived` to either to search archived records instead of live ones.
 

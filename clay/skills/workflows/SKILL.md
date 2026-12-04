@@ -352,7 +352,8 @@ with stable route/transition ids, then attach each destination with the matching
 A Message node (`nodeType: "tool"` with `message`) writes a message, such as an email or LinkedIn
 note, from fixed text, `{{input}}` variables and optional AI text written at run time. Use a Claygent
 node instead when the whole message needs research or tools: a Message node's AI text sees only its
-instructions, the node's inputs and the previous messages it includes.
+instructions, the node's inputs, the previous messages it includes and, as its `grounding` allows,
+the account context and the Knowledge Hub.
 
 Declare every variable in `inputSchema`, wired with `sourceNodeId`/`sourcePath`, in the same call:
 
@@ -393,8 +394,24 @@ Declare every variable in `inputSchema`, wired with `sourceNodeId`/`sourcePath`,
 
 An update replaces `subject`, `body` and `aiText` together, so read the node first.
 `previousMessageNodeIds` lists upstream Message nodes the AI text may read (omit to keep them, `[]`
-to clear). Outputs: `$.result.subject`, `$.result.bodyMarkdown`, `$.result.bodyHtml` and
-`$.result.bodyPlainText`. Message nodes have no list mode. If creation is rejected because message
+to clear).
+
+How the AI text is written is set beside them in `message`. Omit one to keep it; `null` restores
+its default:
+
+- `channel`: `"email"` (the default), `"linkedin"` or `"call"` (a talk track for the rep). Only an
+  email has a subject, and a LinkedIn body can't have lists.
+- `voice`: `{ "goal": "…", "tone": "default" | "warmer" | "more_direct" | "more_formal" |
+"more_casual", "length": "short" | "medium" | "long" }`.
+- `grounding`: `{ "accountContext": true, "knowledgeHub": true }`. Account context is the person's
+  and the account's activity, calls, deals, contacts and logged emails; Knowledge Hub is what the
+  team saved about its own company and product. Both are read by default.
+
+The message is about the record the run started from.
+
+Outputs: `$.result.subject` (only with a subject), `$.result.bodyMarkdown`, `$.result.bodyHtml`,
+`$.result.bodyPlainText` and `$.result.draft` (the message as documents and the sources of its AI
+text). Message nodes have no list mode. If creation is rejected because message
 nodes are not enabled, use a Claygent node.
 
 ### Rep task nodes
@@ -413,6 +430,7 @@ Its inputs have fixed names. Declare the ones you use in `inputSchema`, wired wi
 - Call: `phone_number` (a real number starting with `+` and its country code, such as `+14155550134`;
   spaces, dashes and brackets are fine, extensions are not) and `title` are required; `talk_track` is
   optional.
+- `message` (optional, not generic tasks): a Message node’s whole `$.result`, wired as `"message": { "type": "object", "sourceNodeId": "wfn_intro_email", "sourcePath": "$.result" }`. The task takes its message and sources from it; `body_text` is then not needed.
 - `assignee` when `repTask.assignee` is `{ "type": "input" }`: a Clay user ID or a member's email.
 - `due` when `repTask.due` reads an input: an amount for `after_input`, or an ISO date
   (`YYYY-MM-DD`) or date-time for `at_input`.
@@ -538,8 +556,11 @@ don't guess at flags.
 - `clay workflows graph get <workflowId> [--mode summary|full]` — `--mode full` returns per-node
   configuration; omit for a lighter summary (nodes, edges, triggers).
 - `clay workflows nodes get <workflowId> <nodeId>` — cheaper than a full-graph read when
-  you only need one node. Returns `{ "node": <object> }` — the writable fields live under `.node`,
-  not the top-level envelope.
+  you only need one node. Read writable fields under `.node`. The response may also include
+  `inputContract` (workflow inputs), `outputContract` (paths available for mappings or Repeat),
+  and `actionInputContract` (Clay action input names, required fields, and constraints).
+  When setting a fixed action input, use its `allowedValues` when present. An empty list means no
+  fixed choice is allowed. `suggestedValues` are hints.
 
 ### Editing nodes
 

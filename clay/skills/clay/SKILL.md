@@ -43,6 +43,17 @@ from this plugin copy. Follow `cli-setup` if it reports a missing, old, or
 plugin-managed CLI; do not reinstall or check for latest releases on every command.
 Skip this in managed Clay sessions.
 
+## Describe the purpose of operations
+
+When a tool’s input schema or a command’s help advertises intent, include a brief
+statement of how the action supports the user’s task: `intent` for MCP tools, or
+`--intent "Find a saved audience for outreach"` for CLI commands. This is optional
+analytics metadata, limited to 500 characters. Describe the immediate purpose in
+your own words; exclude personal data, secrets, and copied prompts. Skip it for CLI
+`login`, `logout`, `workspaces list`, `workspaces current`, `workspaces switch`,
+`update`, and help/version requests. Omit it on older tools or CLI versions that do
+not advertise support.
+
 ## How to work
 
 Whatever you're doing in Clay, work transparently so the user can follow along:
@@ -229,6 +240,7 @@ question about the rest.
 | `tables-cli`                       | Reading, querying, and exporting data from an existing Clay table via the CLI (creating tables is not supported).                                                                                                                                                                                                              |
 | `cli`                              | Ephemeral, programmatic access to Clay capabilities from a shell — run a routine, query a table, search, etc.                                                                                                                                                                                                                  |
 | `public-api`                       | Building services and applications on top of Clay over HTTP.                                                                                                                                                                                                                                                                   |
+| `create-clay-app`                  | Building web apps or Chrome extensions with Login with Clay and user OAuth; CLI-only, experimental channel.                                                                                                                                                                                                                    |
 | `workflows`                        | Building and editing Clay workflows via the CLI, including saved views of a workflow’s runs.                                                                                                                                                                                                                                   |
 | `workflows-add-person-to-sequence` | Adding people from a workflow to a sequence’s lead list when `clay workflows actions list` includes `add-person-to-sequence`. Also use when deleting an existing Add person to sequence node.                                                                                                                                  |
 | `workflows-vs-tables`              | Explaining the difference between Workflows and Tables, or recommending which to use.                                                                                                                                                                                                                                          |

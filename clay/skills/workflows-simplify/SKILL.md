@@ -42,6 +42,27 @@ Two adjacent nodes can often be combined into one if:
 
 **Ask:** "Would combining these prompts into one still produce the same result?"
 
+### Consolidate preparation and result mapping
+
+Read the saved inputs, output consumers and route edges for each code node.
+Replace nodes that only copy or rename values with direct mappings to the
+source. Put fixed values in the consuming node's static inputs. Preserve any
+field that downstream steps use or that the user reviews as an output.
+
+Combine pure calculations that use the same inputs and run at the same stage
+for the same record or list item. Calculate intermediate values locally and
+expose only the values the workflow uses. Preserve branch eligibility,
+per-item order and cardinality, write ordering, and error and review output.
+Keep calculations behind their own gate when moving them could change when
+they run or how they fail.
+
+For a Rules Conditional with an unused constant-message default step, use
+`rulesConditionalConfig.endRunOnNoMatch: true` and leave the default output
+unconnected if there is no required action or result. Preserve meaningful
+fallbacks. Check the saved bindings after rewiring and compare the original
+and revised outputs and action payloads on matching and nonmatching inputs
+when a safe test is available.
+
 ### Remove unnecessary nodes
 
 - Nodes that just pass data through without transformation

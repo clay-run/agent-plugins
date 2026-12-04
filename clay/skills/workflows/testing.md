@@ -36,12 +36,21 @@ clay workflows nodes test <workflowId> <nodeId> --source-run <runId>
 clay workflows nodes test <workflowId> <nodeId> --inputs '{"param":"value"}'
 clay workflows nodes test <workflowId> <nodeId> --source-run <runId> --inputs '{"param":"value"}'  # replace one recorded input
 
+# Launch selected saved rows and collect run results with a bounded wait
+clay workflows test-data run <workflowId> --rows <rowId> --wait 20 --node-id <nodeId> --verbose
+
 # Recover failed runs: restart each at its failed node and run the rest of the workflow
 clay workflows runs rerun <workflowId> <runId...> --dry-run
 clay workflows runs rerun <workflowId> <runId...>
 ```
 
 ### Draft vs live when testing
+
+For saved test rows, use `test-data run --wait <seconds>` when the installed CLI supports it
+and the task needs results now. Preserve each row-to-run mapping and check `failedRows`.
+Use each row's `result.status` and required outputs as verification evidence. If the wait
+ends before verification, check the same run IDs with `runs get`. If launch requires
+approval, follow the approval request and use the run IDs returned after approval.
 
 - **Plain / manual `clay workflows runs test`** (with or without `--inputs`) starts a run
   via the manual trigger and exercises the **current draft**. Use this to verify
@@ -273,6 +282,35 @@ clay workflows runs get <runId> --verbose | jq '.nodes'
 Structure the recap as a short per-node walkthrough (or a small table: node → inputs → output/result → status), then call out any failures and what you'll change. Reserve raw JSON for when the user explicitly asks for it.
 
 **Locate results in the graph, don't just list them.** Pair the walkthrough with a `clay workflows diagram <workflowId>` render and overlay the run status onto it, so the user sees _where_ each result (or failure) came from — either annotate each node's label with a status marker or put a small "node → status" table beside the diagram. See `presenting.md` for the status markers and the annotation convention. Pull each node's status from `runs get --nodes` (or the per-step statuses from `runs steps`) to build the overlay.
+
+## After a test passes
+
+When a test run passes, make the last line of your reply one question that offers the step that puts
+the workflow to use, naming the action. Don't end on a status line such as "the workflow is still
+unpublished".
+
+- **The test covered part of the records the user wants processed** (some CSV rows, segment
+  members or search results): offer to run the rest and give the number left, such as "Want me to
+  run the remaining 240 records?" Run only the records the test did not process. When the rest
+  cannot leave them out, as when a source trigger goes live over every record it finds, say that
+  the test records run again. The shared cost policy in
+  `workflows-discover-actions/cost-and-budget.md` sets when to test a batch first and how to ask
+  about the rest; follow it.
+- **The workflow runs on its own once it is live** (a webhook, schedule, audience or other
+  trigger) **and the tested draft is not published**: offer to publish it, such as "Want me to
+  publish it so new signups run through it?" If publishing would also launch draft sequences, say
+  so in the question. See `publishing.md`.
+
+Offer one step, not a menu. When both apply, offer the run the user asked about first. If the test
+passed but you found something that should change before that step, such as a branch the test did
+not reach or a result that goes nowhere, say what it is and offer that change instead, still as one
+question.
+
+Skip the offer in three cases. When the user's request already covers the step, do it instead of
+asking. When the same command was already held for approval in this conversation, start it and
+let the approval card be the ask. When the test failed, say what you'll change instead.
+
+A passing test does not authorize running the rest or publishing; the user's answer does.
 
 ## Before hand-off
 

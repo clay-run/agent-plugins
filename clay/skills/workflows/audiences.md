@@ -194,6 +194,10 @@ apply to `clay audiences fields create`.
 Do not claim field creation is unsupported or hand it back to the user without an actual tool
 error establishing a blocker. Use the `audiences` skill for command details.
 
+If creation hits a field limit, leave that output mapping pending. Follow the
+`audiences` skill’s field-limit guidance to suggest reuse or cleanup, and wait
+for the user’s choice before changing the mapping or any fields.
+
 For a planning-only request, state the new field's name and type and the write-to-audiences
 mapping you will create with the audience operations, without executing anything. Do not add hypothetical
 access limitations or a manual handoff. Carry forward agreed field names and mappings; ask only

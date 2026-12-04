@@ -51,3 +51,9 @@ a similarly named segment.
 A segment filtered by recent signal events is useful when membership in that rolling
 window is the intended trigger. It is not interchangeable with reacting to each signal
 event. Do not substitute one for the other just because they contain similar records.
+
+For a workflow that starts when email arrives at a Clay Inbox, use
+`{"triggerType":"webhook_subscription","clayInbox":{"inboxUsername":"inbound-leads"}}`.
+Use the requested inbox name. Clay reuses that workspace inbox or creates it if needed.
+The default event is `message.received`. Read back the trigger and give the user its
+`inboxAddress`. Incoming email starts runs once the workflow is published.
