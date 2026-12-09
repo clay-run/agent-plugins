@@ -1,37 +1,43 @@
 ---
 name: sequences-interview
-description: Use when a fresh Clay sequence (formerly campaign) has no meaningful subject or body copy and needs its first draft.
+description: Use when a fresh Clay sequence (formerly campaign) has no meaningful subject or body copy and needs its first draft, or when the user asks to write a sequence from scratch.
 ---
 
 # Fresh sequence interview
 
 Before using this skill, read the `clay` entry skill if you haven’t already this session, and follow its access guidance.
 
-If the `sequences` skill is not already loaded, load it before acting. Use it for sequence discovery, context, target selection, commands, and mutation boundaries. Use this skill for the interview and first-draft decisions.
+If the `sequences` skill is not already loaded, load it before acting. Use it for sequence discovery, context, target selection, commands, and mutation boundaries. Use this skill to gather inputs and choose templates before the first draft.
 
-Use this skill whenever a fresh `clay sequences get` shows that the target sequence has no meaningful subject or body copy. It may require no questions. Do not trigger merely because one step is blank in an otherwise authored sequence.
+Use this skill when a fresh `clay sequences get` shows no meaningful subject or body copy, or the user asks to write the sequence from scratch. Do not use it because one step is blank in an otherwise written sequence.
 
-## Gather context first
+The template steps below are for cold outbound: first-touch emails to prospects who haven't engaged with the sender. Decide which kind of sequence this is from the request, the goal, and the audience. For any other kind, such as customer, renewal, event follow-up, or inbound nurture sequences, skip `templates.md`: read the same sources, ask only about a gap that would materially change the draft, state the assumptions that matter, and draft from Message strategy in `sequences-writing`. Never ask which kind it is when the context already shows it; ask in the same question call only when it's genuinely unclear.
 
-Before asking the user anything:
+## 1. Read everything at once
 
-- Read the user's request and the relevant conversation.
-- Read the sequence goal.
-- Resolve AI context, then read the selected skill instructions, My Business Context, and selected reference content that it returns.
-- Inspect the configured audience, sequence settings, and every step.
+In one parallel batch, run `context resolve` and `audience` (and `get`, unless you just ran it), and read `sequences-writing` and, for cold outbound, its `templates.md`. Treat a source that fails as absent and never imply that you read it.
 
-Context resolution and audience inspection are best-effort. Treat unavailable sources as absent, never imply that they were read, and continue from the context gathered successfully unless the user explicitly requires the missing source.
+## 2. Ask at most once
 
-Ask only about an unresolved gap when different answers would materially change the draft, and ask it through the question tool. Do not use a preset questionnaire, question order, grouping, or target count. Do not ask about tone, number of steps, or personalization when the available context supports a credible choice. When there is enough context, state the assumptions that matter and continue without asking. Omit unsupported proof instead of blocking or inventing it.
+From what you read, find which template slots you can fill (see Eligibility in `templates.md`): the offer (outcome, how fast, and ideal customer), verified results, a benchmark, company sizes of the customers and the audience, qualifiers, a pain common to the audience, a lead field with a fact about each lead, and whether phone calls are normal for these buyers.
 
-## Sequence goal
+Ask only for missing inputs that would change which templates are eligible or what proof they use. Put every question in one question-tool call: at most 4 questions, 2 or 3 options each, recommended option first. Common questions:
 
-Use the gathered context to assess the sequence goal. Propose a concise goal when the existing goal is empty or materially conflicts with the intended audience, relevant situation, offer, or desired recipient action. Otherwise preserve it. Never replace a non-empty goal unless the user explicitly asks for or accepts the proposed replacement, and continue drafting if the user declines.
+- What outcome do you deliver, for whom, and how fast? Offer a draft taken from context.
+- Do you have a customer result we can name? Offer results found in context, and “None yet”.
+- What should the second variant test? Ask only when two or more challengers are eligible, and offer the first two in selection order.
+- Are phone calls normal for these buyers?
 
-After the user accepts a proposed goal:
+When the sequence goal is empty or conflicts with the request and the status is `draft` or `paused`, add the proposed goal to the same call. Never ask about tone, step count, cadence, or personalization. Skip the call when no missing input would change the templates or their proof. If the user has no verified result, the selection rules fall back to templates that need none; never invent one.
 
-1. Run `get` again immediately before saving it. If the current goal changed during the conversation, do not overwrite it; reconcile the goals with the user first.
-2. If the fresh status is `draft` or `paused`, save the goal to `claygentContext.campaignIntent` with a separate context edit. If it is `active` or `completed`, do not attempt the edit; explain that sequence settings are locked and keep the accepted goal in the conversation.
-3. Resolve AI context before drafting the steps. Read the sequence again only when the context-edit response lacks the state needed to report the saved goal or resolve AI context.
+## 3. State the plan and continue
 
-Move directly to the draft when the material context is sufficient; a brief summary and approval of the step plan are not required. Never expose sequence, variant, step, segment, or field ids.
+First save any goal the user accepted, as described below. Then, in one short message, name the template for each email and variant (for cold outbound) or the purpose of each email (otherwise), the cadence, and any assumption that matters, and draft in the same turn without waiting for approval.
+
+## Saving an accepted goal
+
+1. Run `get` again. If the goal changed during the conversation, reconcile with the user before overwriting it.
+2. If the status is `draft` or `paused`, save it to `claygentContext.campaignIntent` with its own `update`. Otherwise explain that settings are locked and keep the goal in the conversation.
+3. Resolve context again before drafting.
+
+Never expose sequence, variant, step, segment, or field ids.

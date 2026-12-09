@@ -1,6 +1,6 @@
 # Search Audiences with DSL
 
-Prefer `--query` for ad-hoc people, company, and opportunity (deal) counts and ID searches,
+Prefer `--query` for ad-hoc people, company, and opportunity (deal) record lookups, counts, and ID searches,
 and for activity counts. These queries
 search the workspace's existing records, not the net-new prospect database.
 For a saved segment, read `filters.md` and encode the criteria in `--filter`.
@@ -15,20 +15,26 @@ Use the default field IDs in `SKILL.md`; for other fields, discover IDs once wit
 populated. See `answering-data-questions.md` for checking coverage and values.
 
 ```bash
+clay audiences records search --query 'select from people where email = "alex@example.com"'
 clay audiences records search-count --query 'count from people where email is_not_null'
 clay audiences records search-ids --query 'select from companies where domain = "clay.com"' --limit 100 | jq .data
 ```
 
+Use `records search --query 'select from ...'` when the answer needs record fields.
+For people, companies, and opportunities, read `.data[].recordId` and `.data[].fields`.
+A DSL `limit` caps total rows. Each record search page returns up to 300 rows.
+For sorted or unsorted rows, pass `.cursor` verbatim to `--cursor` with the same
+query until it is null.
+
 Use `count from <root> where ...` with `search-count` to count the entire match set.
-Use `select from people|companies|opportunities where ...` with `search-ids` to return `.data` and an optional `.cursor`.
+Use `select from people|companies|opportunities where ...` with `search-ids` when only IDs are needed. It returns `.data` and an optional `.cursor`.
 To count and fetch IDs for the same scope, keep the `from ... where ...` clause and
 change `count` to `select`; add `order by` only to the `select` query when ranking.
 The commands do not rewrite the query for you.
-When paging unsorted IDs, repeat the same `select` query and
-pass the cursor verbatim to `--cursor`; stop when it is absent. Use `--limit` for
-ID page size, not a DSL limit clause. Sorted queries instead return bounded top-N
-IDs without a cursor (see below). Counts cover the whole scope even when
-the count query includes a limit. `--archived` searches archived records.
+When paging IDs, repeat the same query and pass the cursor verbatim to
+`--cursor` until it is absent. `--limit` sets the page size. A DSL `limit` caps
+the total IDs across all pages. Counts cover the whole scope even when
+the count query includes a limit. `search-count` and `search-ids` accept `--archived` for archived records.
 The query's `from` root determines what is counted or returned; omit
 `--entity-type`. The flag is required for AST, saved-audience, and unfiltered
 searches. Combining `--entity-type` with `--query` is an error, even if they name the same entity.
@@ -37,7 +43,7 @@ searches. Combining `--entity-type` with `--query` is an error, even if they nam
 
 Use `opportunities` (not `deals`) as the DSL root to return deal counts or IDs.
 Discover deal fields with `clay audiences fields list --entity-type deals`.
-Use `records get --entity-type deals --ids ...` to read the returned deal IDs.
+Use `records search` for matching deals and their fields, or `records get --entity-type deals --ids ...` for known deal IDs.
 
 ```bash
 clay audiences records search-count --query 'count from opportunities where is_closed = false'
@@ -91,7 +97,7 @@ default 90-day lookback. For News, `title` addresses `newsData.newsTitle` and
 matches an array element without an AST `ColOp`.
 
 Combine alternative event types with `or`. Preserve any target-population
-criteria and hydrate only the matching IDs for record fields or owner breakdowns.
+criteria in the `records search` query when reading matching records and their owner fields.
 Keep requested payload restrictions in every count, ID search, and saved filter:
 funding news requires `topics = "Fundraising"`; a recent News event alone is not
 a match. Broader diagnostic searches must not expand the delivered audience.
@@ -109,12 +115,11 @@ proposed filter is unsupported.
 
 **Server-side sorting is the best way to answer "Top N" questions supported by
 the DSL** — for example, the biggest deals, companies with the most employees,
-or alphabetically first contacts. Use `order by` with `--limit N`, then
-fetch details for those IDs only. Do not paginate through the full record set
+or alphabetically first contacts. Use `records search` with `order by <field> desc limit N` to return the top N records and their fields. Do not paginate through the full record set
 and sort it locally, and do not sort an arbitrary first page and call it the
 workspace's top N. Ranking applies across the full matching scope before the limit.
 
-Use `order by <field> [asc|desc]` in a `search-ids --query` to rank people,
+Use `order by <field> [asc|desc]` in a `records search` or `search-ids` query to rank people,
 companies, or opportunities by one field on the returned entity. Discover the
 field first with `clay audiences fields list --entity-type people|companies|deals`;
 use its ID or an unambiguous normalized display name. Supported sort fields are
@@ -156,26 +161,19 @@ disagree, report the uncertainty instead of claiming a verified numeric ranking.
 ```bash
 # After verifying amount is a number or currency field:
 # top 10 won deals and the total count.
-clay audiences records search-ids --query 'select from opportunities where is_won = true order by amount desc' --limit 10
+clay audiences records search --query 'select from opportunities where is_won = true order by amount desc limit 10'
 clay audiences records search-count --query 'count from opportunities where is_won = true'
 
 # Alphabetically first companies with a domain.
 clay audiences records search-ids --query 'select from companies where domain is_not_null order by domain asc' --limit 10
 ```
 
-- `--limit` sets the maximum returned IDs (default 50, max 10,000). An optional
-  DSL `limit` after `order by` further caps it: the smaller limit wins. Specify
-  `--limit 100` explicitly when requesting the top 100.
-- Sorted results preserve ranking in `.data` and **never return a cursor**,
-  even when more records match. Do not interpret this as the full match set.
-  `--cursor` with `order by` is rejected; sorted pagination is not supported.
+- For the top N, use a DSL `limit N`. With `search-ids`, set `--limit N` to fetch them in one
+  call when N fits in a page. Sorted pages preserve ranking in `.data`.
 - Count the same `from ... where ...` scope with `search-count`, removing
   `order by` and `limit`. Count queries reject ordering and count all matches,
   not just the selected top N.
-- Fetch only the returned IDs with `records get` when field values are needed;
-  retain the original ID ranking when presenting hydrated records. Do not fetch
-  every candidate and sort locally. A small N bounds the returned result, but
-  ranking can still scan a large workspace; narrow filters when appropriate.
+- Ranking can still scan a large workspace even for a small N. Narrow filters when appropriate.
 - Only one same-entity field is sortable. Related-field ordering, aggregate
   expressions such as summing closed-deal amounts per account, and multiple sort
   keys are unsupported. Relationship predicates can still filter the candidates.
@@ -207,9 +205,7 @@ unit        := day | week | month | year
 ```
 
 - **Query shape:** omit `where` to match every record. Use `select from`, not
-  `select * from`, and `count from`, not `select count(*)`. Unsorted `search-ids`
-  rejects a DSL `limit`; use `--limit` and `--cursor`. Sorted ID queries accept a
-  DSL limit but do not support cursors. Native count queries accept a limit
+  `select * from`, and `count from`, not `select count(*)`. Native count queries accept a limit
   but count the whole scope.
 - **Fields:** use an existing field ID such as `email`, or the intrinsic fields
   `id` and `created_at`. Use `people.email` from companies and `company.domain`
@@ -237,7 +233,7 @@ unit        := day | week | month | year
   argument. These use Audiences empty/not-empty semantics, so an empty text value
   is not populated. Do not write `email = null` or `email is not null`.
 - **Unavailable here:** selected-column lists, SQL joins/subqueries,
-  `group by`, `limit ... by`, `is_similar_to`, `clay.*` functions, jobs, and nested
+  `limit ... by`, `is_similar_to`, `clay.*` functions, jobs, and nested
   relationship calls. For unsupported relationship predicates, use an equivalent
   supported AST filter when available. The executor's
   `$name` variables require API bindings; these CLI commands have no binding flag,
@@ -246,17 +242,21 @@ unit        := day | week | month | year
 ## Taxonomy
 
 Taxonomy returns the distinct values of a field with their record counts.
-The DSL supports `GROUP BY`, but it is intentionally excluded from the grammar
-available to agents above. Agents must never write or execute `GROUP BY` queries
-directly. Use grouping only through `list-values`, which constructs the
-`count from ... group by ...` query:
+Use `fields list-values` to discover values before choosing a filter:
 
 ```bash
 clay audiences fields list-values title --entity-type people
 ```
 
-Results include up to 50 values by default; use `--limit` explicitly when more
-are needed (maximum 24,999). Grouped results are not supported
+This command returns up to 50 values by default. Use `--limit` to request more
+(maximum 24,999). For counts within a filtered population, use a grouped count
+with `records search` and follow its cursor to read additional groups:
+
+```bash
+clay audiences records search --query 'count from people where email is_not_null group by title'
+```
+
+Grouped results are not supported
 by `records search-count` or `records search-ids`. For interpreting values and
 handling high cardinality, see `answering-data-questions.md`.
 
@@ -308,12 +308,11 @@ Combine company fields and person conditions, then reuse the scope:
 ```bash
 scope='from companies where domain is_not_null and people.any(email is_not_null and title contains "Engineer")'
 clay audiences records search-count --query "count $scope"
-clay audiences records search-ids --query "select $scope" --limit 10
+clay audiences records search --query "select $scope limit 10"
 ```
 
 Do not page through every result when the user asks only for the first 10.
-Fetch field values with `records get` only if needed to answer or validate the
-interpretation; count and ID commands do not return field values.
+Read the matching companies’ fields from `.data[].fields`.
 
 ## Existence and relationship counts
 

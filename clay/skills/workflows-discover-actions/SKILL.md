@@ -41,8 +41,9 @@ several actions.
 
 Use a matching Clay waterfall or Clay’s Enrich Person or Enrich Company action
 for a lookup instead of an individual provider. A provider accepting fewer inputs
-is not a reason to bypass a matching Clay option: obtain the missing inputs first,
-and flag unresolved records if that fails. Reuse any requested information
+is not a reason to bypass a matching Clay option: obtain missing inputs with another
+matching waterfall when available, wire its output into the lookup, and flag
+unresolved records if that fails. Reuse any requested information
 returned along the way. Use individual providers for capabilities these Clay
 options don’t cover, or when the user explicitly requests one.
 

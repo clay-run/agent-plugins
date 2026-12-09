@@ -8,9 +8,8 @@ description: Add people from a workflow to a Clay sequence's lead list with the 
 Before using this skill, read the `clay` entry skill if you haven’t already this session, and follow its access guidance.
 
 Check `clay workflows actions list` before adding a sequence step. If it lists
-`add-person-to-sequence`, follow this skill. If it lists only the legacy sequence action
-`enroll-lead-in-sequence`, follow `/workflows-sequence-enrollment`. If neither action is listed,
-tell the user that this workspace cannot add a sequence step.
+`add-person-to-sequence`, follow this skill. If the action is absent,
+tell the user that Add person to sequence is unavailable in this workspace.
 
 **Add person to sequence** saves one person to Audiences and adds them to one sequence's lead list.
 It does not send anything itself: the sequence enrolls people from its lead list on its own schedule
@@ -149,5 +148,4 @@ report them to the user:
 - "This sequence has no lead list, and its lead list can only be set while it's a draft." The
   sequence went live before this step added anyone.
 - "This sequence has finished."
-- "Add person to sequence is not enabled for this workspace." or "This workspace's plan doesn't
-  include Sequencer." The workspace cannot use the action.
+- "This workspace's plan doesn't include Sequencer." The workspace cannot use the action.

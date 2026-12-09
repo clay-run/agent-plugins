@@ -3,6 +3,20 @@
 Read this whenever the request touches **deals** or **opportunities** — including
 any of the GTM phrasings in "Recognizing deal language" below.
 
+## Finding the stakeholders on a deal
+
+For a stakeholder question or the people section of a brief, resolve the company record ID. If you already have the deal, use its linked company ID. Run:
+
+```bash
+clay reps accounts deal-contact-roles <accountRecordId>
+```
+
+Match the opportunity by ID or name. Follow `nextOffset` with `--offset` to reach additional deals. Read each linked contact’s full `roles` array for the requested opportunity. An empty array means the contact is linked with no recorded assignment. Use activity to describe involvement separately from CRM assignments.
+
+The roster command is on the experimental Reps channel. If it is unavailable in this session, a deal-scoped role filter can confirm a known label. An empty search rules out only that label. Report any remaining uncertainty.
+
+## Finding deals and associated records
+
 **Query deals directly with the DSL `opportunities` root.** Use `count from
 opportunities where ...` for a deal count and `select from opportunities where ...`
 for deal IDs. See `queries.md` for DSL syntax. If the user wants the associated
@@ -18,14 +32,13 @@ Use a small top-N (for example, five) when no count is given and state the scope
 workspace-specific owner field only when personal ownership is explicit.
 
 Check `amount` once with `fields list --entity-type deals`: both `number` and
-`currency` are numeric types. Then issue one sorted `search-ids` query and hydrate
-only its IDs. A total count is optional for a highlights request.
+`currency` are numeric types. Use a sorted `records search` query to return the matching deals and their fields. A total count is optional for a highlights request.
 
 For "lately", state a reasonable time window and filter on `close_date` before
 ranking. For example, interpreting it as the last 30 days:
 
 ```bash
-clay audiences records search-ids --query 'select from opportunities where is_won = true and close_date >= today() - interval 30 days and close_date < today() + interval 1 day order by amount desc' --limit 5
+clay audiences records search --query 'select from opportunities where is_won = true and close_date >= today() - interval 30 days and close_date < today() + interval 1 day order by amount desc limit 5'
 ```
 
 Missing close dates cannot establish a recent win. If this scope is empty, say
@@ -65,6 +78,7 @@ workaround.
 | --------------------------------------- | --------------------------------------------------- |
 | `audiences records get`                 | **Yes**                                             |
 | `audiences records search-count`        | **Yes — filtered via DSL** (see below)              |
+| `audiences records search`              | **Yes — use the `opportunities` DSL root**          |
 | `audiences records search-ids`          | **Yes — filtered via DSL** (see below)              |
 | `audiences fields list`                 | **Yes**                                             |
 | `audiences fields create/update/delete` | No — deals are read-only                            |
@@ -288,22 +302,20 @@ Keep `opportunity` `BinOp`s directly in the `GroupOp`.
 
 ## What to say when the answer must be per-deal
 
-Use `count from opportunities where ...` for the matching deal count, then
-`select from opportunities where ...` for matching deal IDs. Read those IDs with
-`records get --entity-type deals --ids ...`.
+Use `count from opportunities where ...` for the matching deal count, and
+`records search --query 'select from opportunities where ...'` for matching deals and their fields.
 
 A people/company root counts contacts/accounts, not deals: an account with three
 matching deals counts once. Never present that account count as a deal count.
 
 - **Rank deals server-side with DSL.** For example,
-  `clay audiences records search-ids --query 'select from opportunities where is_won = true order by amount desc' --limit 10`.
+  `clay audiences records search --query 'select from opportunities where is_won = true order by amount desc limit 10'`.
   Discover the amount or close-date field with `fields list --entity-type deals`
   first and check its `dataType`: amount must be a number or currency field for numeric ranking.
   If numeric values are stored as text, recommend fixing the Audiences field type
   before ranking; see `queries.md` for type checks and conversion caveats.
   Sorting supports one deal field, not sums of related deals per account.
-  Results are bounded top-N IDs with no cursor, even if more deals match. Fetch
-  only those IDs for details instead of walking all candidates and sorting locally.
+  A DSL `limit N` caps the ranked deals across pages.
   See `queries.md` for sorting limits and paired count queries.
 
 And one hard limit:

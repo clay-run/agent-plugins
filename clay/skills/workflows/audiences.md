@@ -8,11 +8,8 @@ segments), managing field definitions, reading and counting records, and writing
 filter ASTs — use the **`audiences` skill**. Do not rediscover the `clay audiences`
 CLI here.
 
-**Inspect audiences with the audience operations; write records with the action.**
-The audience operations inspect records and manage segments and field definitions;
-they do not write field values onto records. Any workflow step that populates
-people or companies uses the action below. For access instructions, read the
-`clay` entry skill.
+When creating or updating a workflow that writes people or companies, add or reuse a **Write to Audiences** node (`upsert-audiences-record`). Map the workflow outputs into the node so future runs apply the same write rules. For a one-off request to change a few records directly, use `clay audiences records write`. See the [CLI example, batch size, and rate limits](../audiences/write-records.md).
+For access instructions, read the `clay` entry skill.
 
 For read-only Data hub enrichment parity checks or assignment discovery, read [enrichments.md](./enrichments.md) first. Use existing workflow inspection commands;
 do not add writeback, publish, or run anything merely to inspect it.
@@ -103,7 +100,7 @@ To backfill existing members through the workflow, see `testing.md`
 
 ## upsert-audiences-record
 
-This is the way to update Audiences records. Creates or updates a contact or account via `inputMappingConfig`. The config is a flat object with pipe-namespaced keys (`<group>|<fieldId>`) — never dot-notation, never nested.
+The node creates or updates a contact or account via `inputMappingConfig`. The config is a flat object with pipe-namespaced keys (`<group>|<fieldId>`) — never dot-notation, never nested.
 
 When attaching this action to a tool node, use:
 
@@ -112,7 +109,7 @@ When attaching this action to a tool node, use:
 
 ### Lookup vs record fields
 
-- **Lookup fields** identify the audience record to update. Contacts support `id`, `email`, `linkedin_url`, `phone`, and `external_source_id`; accounts support `id`, `domain`, `linkedin_url`, `clay_company_id`, and `external_source_id`. Bind each selected key under `lookupFields|<id>`. The Audiences record `id` is checked first; other selected keys are tried in their selected order. Matching only on `id` updates existing records. To create a record when no match exists, include another lookup key with a valid value.
+- **Lookup fields** identify the audience record to update. Contacts support `id`, `email`, `linkedin_url`, `phone`, and `external_source_id`; accounts support `id`, `domain`, `linkedin_url`, `clay_company_id`, and `external_source_id`. For both the node and CLI, strongly prefer setting explicit lookup rules before writing, especially for repeatable jobs. Lead with a stable, source-prefixed `external_source_id` among aliases, and include fallback keys only when they reliably identify the same entity. A missed match can create a duplicate. Shared domains such as `instagram.com` can match unrelated companies. Bind each selected key under `lookupFields|<id>`. The Audiences record `id` is checked first; other selected keys are tried in their selected order. Matching only on `id` updates existing records. To create a record when no match exists, include another lookup key with a valid value.
 - **Record fields** are the data written onto the matched (or newly created) record. These are workspace-defined and vary per workspace; call `clay audiences fields list` with `--entity-type people` or `--entity-type companies` to discover the available ids.
 
 For an `audience_enrichment` trigger, preserve its existing record identity by following the

@@ -84,9 +84,8 @@ match the restored draft.
    use `result.body.snapshot.id` from the approved request to read the exact version with
    `clay workflows snapshots get <workflowId> <snapshotId>`. If sequence launch was requested,
    check the status of each sequence referenced by an Add person to sequence step in that
-   version. Launch each draft with `clay sequences launch <id>` if available, or ask the user
-   to launch it from its page in Clay. If the approved snapshot cannot be identified, leave
-   the sequences in draft. Honor `--no-launch-sequences` throughout approval.
+   version. Launch each draft with `clay sequences launch <id>`. If the approved snapshot cannot
+   be identified, leave the sequences in draft. Honor `--no-launch-sequences` throughout approval.
 3. If they edit a workflow that is already live, remind them that draft changes
    stay draft-only until they publish again — and that live automation, including
    Find leads runs, still runs the previous live version until then.

@@ -340,18 +340,37 @@ draft end to end once on a real record:
   `clay workflows nodes test`, check the inputs the write step would receive, and say the workflow
   was not run end to end.
 
-- Start a full run (`clay workflows test-data run` or `runs test`), not a run that starts at one node.
-- Wait at most 5 minutes: `clay workflows runs get <runId> --wait 300 --verbose`. If it is still
-  running, hand off with the run link and its current status, and say what is not yet checked.
-- Check that every node on the path completed, no required input reached a node empty, any branch
-  for no results or no match went the way this record calls for, and written values read back.
-- If something is wrong, fix it and run the same record again (it needs fresh consent if that rerun
-  would repeat a create, enrollment or send). If existing logic does the opposite
-  of what the user asked, fix it when that is within the request; otherwise propose the fix and ask.
-  Either way, don't call it done.
-- Check each requirement the user stated against the saved workflow. If one isn't met, the workflow
-  isn't done: say which one and why, rather than listing it as a caveat.
-- In the hand-off, link the run and say what it showed.
+- **Start one full draft test and wait briefly.** For saved rows, include `--wait 10 --verbose` in
+  the original `clay workflows test-data run <workflowId> --rows <rowId>` command if supported.
+  For manual inputs, launch with `clay workflows runs test`. A single-node test checks only that
+  step. Keep the run IDs and their input records. If launch is held for approval, continue from the
+  IDs returned after approval. If launch or approval returns only IDs, use
+  `clay workflows runs get <runId> --wait <seconds> --verbose` within the remaining initial wait
+  budget of ten seconds total across all runs. Set the shell or tool timeout longer than the CLI
+  wait. If a wait returns no status, read the same run once without `--wait`. Use `runs get` for
+  subsequent status checks.
+- **Share the draft while slow tests run.** Before calling a longer wait, send a plain-text progress
+  message starting with **Verification pending** and including links to the draft and the run.
+  For example: “Verification pending. You can open the saved draft while I check the run.”
+  When `awaitWorkflowVerification` is available, call it by itself with the workflow ID and the
+  original draft run IDs. Call it once per turn. The same chat resumes when they settle or after
+  five minutes. Then read those runs' outputs with `clay workflows runs get <runId> --verbose` and report the result. Keep
+  this resumed check read-only. If the tool times out or a run needs input, state what is pending.
+  If the tool is unavailable, continue in the active task using
+  `clay workflows runs get <runId> --wait <seconds> --verbose` in intervals of up to 30 seconds and
+  a total budget of five minutes. If unresolved at the deadline, link the run and say what still
+  needs checking.
+- **Check the outputs against the request.** After the run completes, read the inputs, statuses, and
+  outputs for the steps needed to verify each requirement. Check that required inputs were present,
+  the record took the expected branch, and any authorized write produced the expected readback.
+  A completed run can skip a required path: say which outcomes this record did not cover. Report
+  results for the revision that ran. If the draft changed while the run was in flight, say that
+  the newer revision remains unverified.
+- **Follow up with the checked result.** End the turn with a plain-text outcome, even if a run
+  widget is already visible. Link the run and give the observed status and actual output. For a
+  failure or wrong output, identify the failing step or unmet requirement. During a synchronous
+  check, repair it if within scope and test the same record again. Repeating an external create,
+  enrollment, or send requires fresh consent.
 
 When a run is held for approval, the card is the ask; don't ask about it again in chat. If the user
 declines, or the run can't start, say plainly in the hand-off that the workflow was not run end to end.

@@ -1,21 +1,13 @@
 ---
 name: workflows-sequence-enrollment
-description: Enrol Audiences people into a Clay sequence (formerly campaign) from a workflow step, using the "Enroll in sequence" action (`enroll-lead-in-sequence`). Use when a workflow should start emailing the people it just processed.
+description: Maintain or troubleshoot an existing Enroll in sequence workflow step (enroll-lead-in-sequence).
 ---
 
 # Enrolling people in a sequence from a workflow
 
 Before using this skill, read the `clay` entry skill if you haven’t already this session, and follow its access guidance.
 
-For a new workflow step, use `/workflows-add-person-to-sequence` when `add-person-to-sequence` appears in the action catalog. Use this skill for an existing legacy step or a workspace that only offers `enroll-lead-in-sequence`.
-
-If the action is absent from `clay workflows actions list`, this workspace does not have it — say so
-rather than trying to work around it.
-
-How the **Enroll in sequence** action works as a workflow step. `clay workflows actions list`
-still names it **Enroll in campaign**; the workflow canvas shows **Enroll in sequence**. For the
-workflow mechanics this builds on (node creation, input mapping, `$.result.*` output paths), use
-the `/workflows` skill and its `data-passing.md`.
+Use this skill for existing **Enroll in sequence** steps. For new steps, follow `/workflows-add-person-to-sequence`.
 
 Everything else about sequences — reading them, writing their copy, analytics, variants — lives
 behind `clay sequences`, which is hidden in some products. Run `clay sequences --help` before
@@ -27,7 +19,7 @@ not delivery: the email provider owns pacing from there.
 **A successful run sends a real email.** Get the user's explicit confirmation before publishing or
 test-running a workflow that contains this step.
 
-## Attaching the action
+## Identifying the existing action
 
 - `actionKey: "enroll-lead-in-sequence"`
 - `actionPackageId: "b1ab3d5d-b0db-4b30-9251-3f32d8b103c1"`
@@ -65,8 +57,7 @@ Two outcomes are blocking, not retryable — report them to the user rather than
 - `Couldn't load campaigns. Try again.` — the lookup itself failed.
 - `No live campaigns take their leads from a workflow. Launch one to enroll.` — the workspace has
   no eligible sequence, and this step cannot be configured at all until it does. If the user asks
-  to launch one and `clay sequences --help` lists `launch`, follow the status workflow in the
-  `sequences` skill; otherwise they launch it in the Sequencer UI.
+  to launch one, follow the status workflow in the `sequences` skill.
 
 ## `entityId` is an Audiences record id
 

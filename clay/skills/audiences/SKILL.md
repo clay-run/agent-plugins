@@ -19,6 +19,12 @@ start here, not in the tables entry-point skill (a separate surface, right only
 when the user names a table) and not in `search` (net-new prospects that are not
 in the workspace yet).
 
+For Salesforce account ownership, use `clay reps accounts find-owner "<name or Salesforce ID>"` when available. Resolve a named rep before filtering companies by `sfdc_owner_id`; resolve the ID on a company record when asked who owns it. If several people match, ask which one the rep means. Clay workspace membership and CRM ownership are separate directories.
+
+When a rep asks who is involved in a deal, including as part of a meeting brief, use the Reps role lookup when available: resolve the company record ID and run `clay reps accounts deal-contact-roles <accountRecordId>`. Use the matching deal’s recorded assignments when describing its stakeholders. Calls and emails can explain what those people have done.
+
+For executive meeting prep, read the relevant opportunities together. When an earlier deal explains the current conversation, give its outcome alongside the current deal’s stage and amount in one sentence. Build the meeting ask from the current opportunity’s recorded next step and recent customer commitments. Preserve the action and named participant: if that person is absent, ask the attendees to arrange or support the follow-up with them. When the record gives no next step or sponsor, label your recommendation as a proposal and leave commitment unconfirmed.
+
 Read this before any audiences work. Supporting references:
 
 - [Export a saved people or company segment to CSV](exports.md).
@@ -48,17 +54,7 @@ Read this before any audiences work. Supporting references:
 - The `workflows` skill's `audiences.md` — writing values onto records (the
   `upsert-audiences-record` action) and triggering a workflow off an audience.
 
-**Read with the CLI, write records with the action.** `clay audiences` covers
-every Audiences primitive — segments, fields, and reading records — but it has no
-command that writes a field value onto a record. That is the
-`upsert-audiences-record` action's job.
-
-**Net-new people or companies** — not in the workspace yet. When `search` and `routines`
-are available CLI commands, start in the `searches` skill, then persist via a routine
-wrapping an upsert workflow (the `workflows` skill's `audiences.md`, then the
-`routines` skill).
-
-**Act on this audience** — pull matching records (`records search-ids` / `get`). When
+**Act on this audience** — use `records search --query` for DSL matches and their fields, or `records search-ids --audience-id` for saved segment membership. When
 `routines` is an available CLI command, run a routine over them (see the `routines`
 skill). Ongoing automation (fire when membership
 changes) is the `workflows` skill's `audiences.md` (`audience_segment` trigger).
@@ -80,6 +76,7 @@ Supported `--entity-type` values by command (all under `clay audiences`):
 | ------------------------------------------------------------------------------------------------ | ------------------------------ | ---------------------------------------------------------- |
 | `records get`, `records search-ids`, `records search-count`, `fields list`, `fields list-values` | `people`, `companies`, `deals` | Supported; deal searches with this flag must be unfiltered |
 | `list`, `create`                                                                                 | `people`, `companies`          | Not supported; saved audiences target people or companies  |
+| `records write`                                                                                  | `people`, `companies`          | Not supported                                              |
 | `fields create`, `fields update`, `fields delete`, `fields segments`                             | `people`, `companies`          | Not supported                                              |
 | `signals list --entity-id`                                                                       | `people`, `companies`          | Not supported                                              |
 
@@ -116,7 +113,7 @@ clay audiences archive <audienceId>               # soft delete, idempotent; rec
   is immutable after creation. Omitted flags are left alone.
 - `get` returns an id-free filter. Inspect it for unsupported clauses
   before using it to clone an audience; see `filters.md`.
-- `archive` and `fields delete` may answer `approval_required`. Present the
+- `archive`, `fields delete`, and `records write` may answer `approval_required`. Present the
   request for the user's decision rather than retrying; approving runs it.
 
 ### Choosing a segment
@@ -195,13 +192,19 @@ Anything else is workspace-defined — get its id from `fields list`.
 
 ## Records
 
+When someone asks for a field on a record identified by email, domain, or another
+field value, use `records search --query` to filter and read the fields in one call. Each person, company, or deal in `.data` has a
+`recordId` and a `fields` map. Use `search-ids` when only IDs are needed and
+`records get` when the IDs are already known.
+
 ```bash
+clay audiences records search --query 'select from people where email = "alex@example.com"'
 clay audiences records search-count --audience-id <id>       # count a saved audience server-side
 clay audiences records search-ids --audience-id <id>         # matching ids, --limit per page + .cursor
 clay audiences records get --entity-type people --ids 1,2,3  # field values, max 100 ids
 ```
 
-Scope for both search commands (`--query`, `--audience-id`, and `--filter` are
+Scope for `search-ids` and `search-count` (`--query`, `--audience-id`, and `--filter` are
 mutually exclusive):
 
 - no scope flag → every record of the required `--entity-type`
@@ -220,16 +223,14 @@ every ID. A field's `is_not_null` query (or `NotEmpty` AST filter) checks covera
 when relying on unfamiliar data or proposing an enrichment. See
 `answering-data-questions.md`.
 
-**Use `search-ids --query 'select from ... order by <field> desc' --limit N`
-for top-N people, companies, or deals.** This is the preferred way to answer
-"Top N" questions: rank server-side and fetch only the N returned IDs for details,
-without paginating through the full record set or sorting it locally.
+**For top-N records and their fields**, use `records search` with
+`order by <field> desc limit N` in the DSL to rank and bound results server-side.
 Before ranking, check the field's `dataType` with `fields list`: numeric questions
 require a number or currency field, not numeric-looking text. If the type is
 wrong, recommend fixing the Audiences field type before ranking; do not change
 it without approval. Sorting supports one same-entity text, number (including
-currency), or date field. Missing values come last. Sorted results have no cursor,
-even if more records match; they are not a full export. To count the same scope,
+currency), or date field. Missing values come last. A DSL `limit N` caps results across pages.
+With `records search`, pass the returned cursor to `--cursor` with the same DSL until `.cursor` is null. To count the same scope,
 use `count from ... where ...` without `order by` or `limit`. Read `queries.md`
 for grammar, field discovery, limits, and examples.
 
@@ -239,11 +240,16 @@ it with `--audience-id` or a non-empty `--filter` is a validation error.
 The `activities` root supports counts; activity IDs are strings and cannot use
 `search-ids`' numeric pagination. See `queries.md` and `custom_objects.md`.
 
-`search-ids` returns ids only — feed them to `records get --ids` in batches of
+For saved-audience or AST searches that need fields, pass the IDs from
+`search-ids` to `records get --ids` in batches of
 100 for field values, keyed by field id (unset fields may be omitted). Combine
 known IDs into batches and reuse hydrated records across overlapping scopes. Records
 not found are omitted rather than erroring. To size a scope, use `search-count`,
 not a paging loop over `search-ids`.
+
+### Write records
+
+For one-off changes to people or companies, see [Write records](./write-records.md) for lookup rules, write modes, single-record and batch CLI examples, and how to verify delivery. When building or editing a workflow that saves records, add or reuse a Write to Audiences node.
 
 ### Search companies by what was said on calls
 
@@ -268,9 +274,10 @@ falling back to reading call titles as if they were transcripts.
 `search-count` first, then decide whether a full walk is needed. Searches and
 record fetches share the workspace's Audiences budget:
 
-- **ids** — unsorted `search-ids` pages at `--limit` ids per call (default 50, max 10,000).
+- **ids** — `search-ids` pages at `--limit` ids per call (default 50, max 10,000).
   Size it from the count: aim for about 10 calls.
-- **field values** — `records get` takes up to 100 ids per call. Batch known ids
+- **field values** — `records search --query` returns up to 300 matching rows per page.
+  For known IDs, `records get` takes up to 100 ids per call. Batch known ids
   to reduce requests and fetch only the records needed to answer the question.
 
 When that does not fit your data size, **narrow the scope instead of grinding through it**:
@@ -330,6 +337,20 @@ clay audiences activities summary --segment-id audseg_abc --since 2026-08-01 --u
   Matches have no speaker names. Fetch a call's details when attribution or more
   context matters. Email is not searchable; read it with `activities list`.
 
+- When someone asks which calls mentioned a topic or where it came up, collect
+  the individual calls. Check the matching passages for evidence of the topic,
+  deduplicate by event ID, and list each verified call's date and title under
+  its account. A short summary can precede the list. If results hit the requested
+  limit, raise it (up to 200); if still capped or truncated, search smaller sets
+  of activity IDs.
+- For a call inventory about a named product, person, or phrase, ranked passages
+  are a starting point. For the accounts found, page through their call histories
+  with `activities list --entity-type companies --entity-ids … --activity-types call --sources GONG`.
+  Check each summary and, wherever the summary does not settle it, use
+  `activities get <eventId>` to check the transcript for the mention. A brief
+  aside may never surface in the top passages. If coverage is partial, give the
+  verified list and describe its scope before assigning a total.
+
 ## Signals
 
 Signals write activities onto records.
@@ -376,7 +397,7 @@ Once the intended meaning is clear:
   returns the full event history for one person or company with `--entity-id`,
   or full payloads across a saved segment with `--segment-id`. The
   `signals summary` command groups a segment's counts by signal id and type.
-- **Find matching records with DSL.** Use `records search-ids/search-count --query`
+- **Find matching records with DSL.** Use `records search --query` for fields, `search-ids` for IDs, or `search-count` for counts
   with `signals.<type>.exists(...)` — see `queries.md`. To save those criteria as
   an audience, see `filters.md`, "Filter by signal activity".
 - Check captured history through those event relationships. An empty trigger
@@ -397,6 +418,20 @@ clay audiences signals summary --segment-id audseg_abc --since 2026-08-01 --sign
   explicit `--since` (and optional `--until`). It returns that record's events newest first;
   continuation calls repeat `--entity-id` and `--entity-type` with the returned
   `--cursor`, without time filters.
+- Honor a date range the rep supplies. For an open-ended question, if a recent
+  window has no relevant events, extend the search back through the preceding
+  year before answering. Keep each request within the 365-day window limit and
+  follow any cursors. Date older findings explicitly and say what period you
+  checked for event types with no matches. For personnel changes, also check
+  the associated people’s CRM records. Use `fields list --entity-type people`
+  to map workspace field IDs to labels such as employment history, description,
+  or notes. Scope the people query to the company and find records where any
+  relevant field `is_not_null`. Page through those IDs and use `records get`
+  in batches of up to 100 to read the names and field values. If filtering a
+  field is unsupported, read the scoped people in batches and project those
+  fields locally. A sample of empty notes cannot establish account-wide coverage.
+  Report dated moves with their recorded destinations and distinguish CRM notes
+  from captured job-change signals.
 - Use `signals list --segment-id` when the event payloads across a saved segment
   matter. It returns one cursor page with `data`, timestamps, signal id and
   type, and matched-entity count.
