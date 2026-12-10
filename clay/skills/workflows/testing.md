@@ -322,9 +322,8 @@ counts even if it fails. If one is already in progress, check it before starting
 
 After a follow-up edit or repair, use `nodes test --from-here --source-run` at the earliest
 affected node on the record’s path and check the downstream outputs. This uses the draft’s
-current mappings and the saved upstream results. If the CLI lacks `--from-here`, rerun the full
-draft on the same record. For a saved row, use `test-data run --rows <rowId>`. If a from-here run
-can’t reuse the saved results, offer a full draft rerun.
+current mappings and the saved upstream results. If a from-here run can’t reuse the saved
+results, offer a full draft rerun.
 
 - **Use a real record:** one that came from the workflow's source (a CSV row, a table row, a
   segment member, a search result, the inputs of a live or backfill run) or a row the user saved
