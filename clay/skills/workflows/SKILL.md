@@ -80,8 +80,9 @@ You are helping users build and edit Clay workflows.
   already named it or the catalog verified it. Never proactively mention G2 or 6sense; if the user
   asks for either, search the catalog and recommend verified alternatives instead of presenting it
   as a supported Clay action.
-- **Verify on a real record before you hand off, and ask before side effects.** Run the saved draft
-  end to end on a real record, wait briefly, and read back the outputs for the user's requirements.
+- **Verify on a real record before you hand off, and ask before side effects.** Run one full draft
+  test per workflow per chat. After follow-up edits, use **Run from here** at the earliest affected
+  node when the saved run has reusable upstream results. Check the outputs through the end of the path.
   If the test is slow, share the draft and run links with verification pending, then keep watching
   the run and follow up with checked results. Get consent first for writes or sends outside Clay;
   the approval card asks when it holds the run. Follow "Before hand-off" in `testing.md`.
@@ -187,7 +188,9 @@ out fields the node does not set, which this skill and `data-passing.md` describ
 Wiring a node's inputs — `inputSchema` with `sourceNodeId`/`sourcePath`, and `inputMappingConfig`
 on tool nodes — is covered in `data-passing.md`. Read it before wiring the first input, and
 before reading or editing a tool node whose action has dynamic fields (resolving them needs
-the node's current static inputs).
+the node's current static inputs). To pass the email of the user who started the run into a node
+(for example, as a record owner), pin `"sourceNodeId": "metadata"`, `"sourcePath": "$.callerEmail"`;
+see "Run metadata" in `data-passing.md`.
 
 ### Route Classify results
 
@@ -397,6 +400,11 @@ An update replaces `subject`, `body` and `aiText` together, so read the node fir
 `previousMessageNodeIds` lists upstream Message nodes the AI text may read (omit to keep them, `[]`
 to clear).
 
+For a message Clay writes whole, set `"mode": "written_by_clay"` and a `voice.goal`, with no `body`
+or `aiText` (`subject` is `null`). Clay writes the whole message from the goal, tone and length, as
+the channel's message, with an email's subject. `"mode": "template"` with a `body` writes from the
+subject and body again. Omit `mode` to keep it.
+
 How the AI text is written is set beside them in `message`. Omit one to keep it; `null` restores
 its default:
 
@@ -431,7 +439,7 @@ Its inputs have fixed names. Declare the ones you use in `inputSchema`, wired wi
 - Call: `phone_number` (a real number starting with `+` and its country code, such as `+14155550134`;
   spaces, dashes and brackets are fine, extensions are not) and `title` are required; `talk_track` is
   optional.
-- `message` (optional, not generic tasks): a Message node’s whole `$.result`, wired as `"message": { "type": "object", "sourceNodeId": "wfn_intro_email", "sourcePath": "$.result" }`. The task takes its message and sources from it; `body_text` is then not needed.
+- `message` (optional, not generic tasks): a Message node’s whole `$.result`, wired as `"message": { "type": "object", "sourceNodeId": "wfn_intro_email", "sourcePath": "$.result" }`. This is how a task takes a message a Message step writes, with its sources; `body_text` is then not needed. `subject`, `body_text`, `body_html` and `talk_track` are for a message written in the task itself. The Message step's channel should match the task's type; a mismatch isn't rejected.
 - `assignee` when `repTask.assignee` is `{ "type": "input" }`: a Clay user ID or a member's email.
 - `due` when `repTask.due` reads an input: an amount for `after_input`, or an ISO date
   (`YYYY-MM-DD`) or date-time for `at_input`.
@@ -446,20 +454,10 @@ Its inputs have fixed names. Declare the ones you use in `inputSchema`, wired wi
       "sourceNodeId": "wfn_lead",
       "sourcePath": "$.result.email"
     },
-    "subject": {
-      "type": "string",
+    "message": {
+      "type": "object",
       "sourceNodeId": "wfn_intro_email",
-      "sourcePath": "$.result.subject"
-    },
-    "body_text": {
-      "type": "string",
-      "sourceNodeId": "wfn_intro_email",
-      "sourcePath": "$.result.bodyPlainText"
-    },
-    "body_html": {
-      "type": "string",
-      "sourceNodeId": "wfn_intro_email",
-      "sourcePath": "$.result.bodyHtml"
+      "sourcePath": "$.result"
     },
     "assignee": {
       "type": "string",

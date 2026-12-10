@@ -19,6 +19,8 @@ Help users understand and improve sequences in their current Clay workspace. You
 - `clay sequences context resolve <sequence-id> [--query <drafting-focus>]`
 - `clay sequences usage` (workspace-wide Flex enrollment usage this billing month)
 - `clay sequences analytics <sequence-id> [--start-date <date>] [--end-date <date>] [--timezone <iana>]`
+- `clay sequences events export start <sequence-id> [--start-date <date>] [--end-date <date>] [--timezone <iana>] [--event-types <list>] [--variant-id <id>...] [--include-content] [--wait [seconds]] [--output <path>]`
+- `clay sequences events export get <sequence-id> <export-id> [--wait [seconds]] [--output <path>]`
 - `clay sequences audience <sequence-id>`
 - `clay audiences list --entity-type people [--cursor <cursor>]`
 - `clay sequences options sender-accounts`
@@ -66,7 +68,8 @@ If creation returns an error, report it and do not retry automatically. Smartlea
 2. Use `get` for the full selected sequence. It returns status, `enrollmentMode`, settings, agent context, enabled skills, audience references, variants, step ids, subjects, bodies, editable text projections, and `leadFields` — the lead fields this sequence already references, with their labels and whether each is required. New-thread steps expose `subject`; replies expose the inherited read-only `threadSubject` instead.
 3. For one sequence, use `clay sequences analytics <sequence-id>` with the requested dates and timezone. For lifetime comparisons, use `clay sequences list --with-analytics` and follow the cursor. These commands apply to every plan with sequence analytics access. Read `/sequences-reporting` for metric definitions and examples.
 4. For per-lead activity — replies, out-of-office, bounces, unsubscribes, lead categories, the Campaign events table, or workflows and columns built on it — read `sequences-events` for what each event type means and its quirks.
-5. Unsupported sequence document nodes are returned as raw JSON. Explain them accurately, but treat affected content as read-only rather than guessing a text conversion.
+5. To export a sequence's raw events to a CSV, read `/sequences-reporting`; it collects the export settings from the user before running `events export start`.
+6. Unsupported sequence document nodes are returned as raw JSON. Explain them accurately, but treat affected content as read-only rather than guessing a text conversion.
 
 ## Remove a lead added by a workflow
 

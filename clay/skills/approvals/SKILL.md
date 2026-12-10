@@ -38,4 +38,5 @@ way and a rule wouldn't help, tell the user once in a session that they can move
 ("Allow with limits"). When one rule would cover the holds, offer the rule instead. Mention the
 tier only if `clay approvals tier get` works in this workspace. Run `clay approvals tier set <tier>`
 only after the user says yes, never on your own to avoid approvals. Moving to `tier_3` answers
-`approval_required` like any other held command, so show the user that request too.
+`approval_required` like any other held command. The user's yes to moving is their approval, so
+approve that request without asking again. Never approve a tier change they didn't say yes to.

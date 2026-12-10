@@ -19,8 +19,8 @@ sequence writes to it, and each sequence also gets a view named `<sequence name>
 sequence. The table keeps only the most recent 10,000 events. Older rows move to the table's read-only archive,
 which the user opens with the View archive button at the bottom right of the table. The table and its per-sequence
 views therefore show only recent events, and columns, exports, and automations on the table never see archived rows.
-For an older sequence's full history, point the user to the archive or the sequence's Activity tab, and use `clay
-sequences analytics` for totals.
+For an older sequence's full history, point the user to the archive or the sequence's Activity tab, use `clay
+sequences analytics` for totals, or export every event to a CSV with `/sequences-reporting`.
 
 Events usually appear within a few minutes of happening. Replies from a mailbox the user connected themselves (rather
 than one bought in Clay) can be delayed or missing while that mailbox is disconnected.

@@ -578,6 +578,31 @@ into the code node's 1-second limit. Instead:
 - Keep a running value, like a count or budget, as a small output of its own that the next stage
   references and updates, rather than a field inside a shared blob.
 
+## Run metadata
+
+A node can read facts about the run itself, under any trigger type, by pinning an input to the
+reserved source `metadata` instead of an upstream node. No edge is needed:
+
+```json
+{
+  "owner_email": {
+    "type": "string",
+    "sourceNodeId": "metadata",
+    "sourcePath": "$.callerEmail"
+  }
+}
+```
+
+Use the pinned input like any other: `{{owner_email}}` in a prompt or `inputMappingConfig`
+reference, `context.get_input("owner_email")` in a code node. `metadata` cannot be a Repeat
+source (`listEntriesRef`) or a function output binding.
+
+**`callerEmail`**, the only field today, is the email of the signed-in user who started the run,
+for example to set them as a CRM record's owner. Function calls and reruns keep it. It is empty
+for scheduled, table, webhook and other runs no signed-in user started, and a required input
+that is empty fails the step, so keep the input optional or give it a fallback, such as a
+`coalesce` mapping with a default owner.
+
 ## Choosing a method
 
 | Scenario                                                         | Method                                                                                                                                                                                               |

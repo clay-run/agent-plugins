@@ -31,7 +31,10 @@ clay workflows runs test <workflowId> --trigger <triggerId> --replay     # Find 
 clay workflows runs test <workflowId> --trigger <triggerId> --limit 5    # audience segment trigger: --limit or --record-ids required
 clay workflows runs list <workflowId>
 
-# Partial single-node test (--source-run, --inputs, or both); nothing downstream runs
+# Run from here on the current draft using a prior run of the same record
+clay workflows nodes test <workflowId> <nodeId> --from-here --source-run <runId>
+
+# Single-node test for debugging (--source-run, --inputs, or both)
 clay workflows nodes test <workflowId> <nodeId> --source-run <runId>
 clay workflows nodes test <workflowId> <nodeId> --inputs '{"param":"value"}'
 clay workflows nodes test <workflowId> <nodeId> --source-run <runId> --inputs '{"param":"value"}'  # replace one recorded input
@@ -314,8 +317,14 @@ A passing test does not authorize running the rest or publishing; the user's ans
 
 ## Before hand-off
 
-Before you tell the user that a workflow you built or changed is done or ready, run the saved
-draft end to end once on a real record:
+Before hand-off, run one full draft test on a real record per workflow in this chat. A full run
+counts even if it fails. If one is already in progress, check it before starting another test.
+
+After a follow-up edit or repair, use `nodes test --from-here --source-run` at the earliest
+affected node on the record’s path and check the downstream outputs. This uses the draft’s
+current mappings and the saved upstream results. If the CLI lacks `--from-here`, rerun the full
+draft on the same record. For a saved row, use `test-data run --rows <rowId>`. If a from-here run
+can’t reuse the saved results, offer a full draft rerun.
 
 - **Use a real record:** one that came from the workflow's source (a CSV row, a table row, a
   segment member, a search result, the inputs of a live or backfill run) or a row the user saved
@@ -323,7 +332,7 @@ draft end to end once on a real record:
   inputs you made up or added yourself don't count: they have the shape you expect, not the shape
   the source sends. If there is no real record, ask the user once for a real example. Without one,
   say in the hand-off that the workflow is unverified on real data.
-- **Get consent before writes outside Clay.** A test run executes every step for real. If the run
+- **Get consent before writes outside Clay.** Tests execute the steps they reach for real. If the run
   would reach a step that writes or sends outside Clay (CRM create/update, sequence or campaign
   enrollment, Slack, email or other messages, HTTP requests that change data), the user agrees first:
   - In a managed Clay session, starting the run puts it on hold for approval, and the approval card
@@ -340,10 +349,10 @@ draft end to end once on a real record:
   `clay workflows nodes test`, check the inputs the write step would receive, and say the workflow
   was not run end to end.
 
-- **Start one full draft test and wait briefly.** For saved rows, include `--wait 10 --verbose` in
-  the original `clay workflows test-data run <workflowId> --rows <rowId>` command if supported.
-  For manual inputs, launch with `clay workflows runs test`. A single-node test checks only that
-  step. Keep the run IDs and their input records. If launch is held for approval, continue from the
+- **Wait briefly after starting a test.** For a full test using a saved row, include
+  `--wait 10 --verbose` in `clay workflows test-data run <workflowId> --rows <rowId>` if supported.
+  For a full test with manual inputs, launch with `clay workflows runs test`.
+  Keep the run IDs and their input records. If launch is held for approval, continue from the
   IDs returned after approval. If launch or approval returns only IDs, use
   `clay workflows runs get <runId> --wait <seconds> --verbose` within the remaining initial wait
   budget of ten seconds total across all runs. Set the shell or tool timeout longer than the CLI
@@ -368,9 +377,10 @@ draft end to end once on a real record:
   the newer revision remains unverified.
 - **Follow up with the checked result.** End the turn with a plain-text outcome, even if a run
   widget is already visible. Link the run and give the observed status and actual output. For a
-  failure or wrong output, identify the failing step or unmet requirement. During a synchronous
-  check, repair it if within scope and test the same record again. Repeating an external create,
-  enrollment, or send requires fresh consent.
+  failure or wrong output, identify the failing step or unmet requirement. For a partial test,
+  say which nodes it verified. During a synchronous check, repair the issue if within scope and
+  verify the repair using the same record's data and the partial testing guidance above.
+  Repeating an external create, enrollment, or send requires fresh consent.
 
 When a run is held for approval, the card is the ask; don't ask about it again in chat. If the user
 declines, or the run can't start, say plainly in the hand-off that the workflow was not run end to end.
