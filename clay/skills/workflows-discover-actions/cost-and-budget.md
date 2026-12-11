@@ -49,6 +49,15 @@ workflow. A null `estimatedCredits` means a step in scope can't be priced, such 
 action or a waterfall without configured providers: the cost is unknown, not zero, so say
 you cannot reliably estimate it rather than quoting a figure.
 
+**A workflow's run limit caps a batch.** On a plan with a workflow run limit, a batch run starts
+at most as many runs as the workflow has left, so cap the record count there. When the run will be
+held for approval, start it and take the count from the approval: it says “Your plan allows N more
+runs…” when the cap applies. Don't estimate the whole source or check the balance against it
+beforehand, and let the approval card be the confirmation. The run's execution count is then the
+smaller of the source's record count and that cap. The approval's `creditEstimate.perUnit` is a
+supported per-record estimate, including the source's own charge: multiply it by that count, and
+present the result as an upper estimate, for example “up to about 108 credits and 270 actions”.
+
 Assuming Clay-managed credentials or one execution per item does not verify a configured
 price. When only catalog pricing is available, do not present it as the per-item cost of the
 requested run or multiply it by the requested volume, even with stated assumptions or an

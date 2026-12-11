@@ -1,8 +1,8 @@
 # Data Passing in Clay Workflows
 
-How you wire data between nodes depends on the node type. There are two
-mechanisms; the shapes below are exactly what `clay workflows nodes create`/`update` accept and what `graph get` / `nodes get`
-returns — wire data this way, then `nodes get` / `graph get --mode full` to confirm it saved.
+How you wire data between nodes depends on the node type. Use the shapes below with
+`clay workflows nodes create` or `update`, then confirm the saved fields with
+`nodes get` or `graph get --mode full`.
 You can edit by sending back the `node` from `nodes get` with your changes: a node read leaves out
 fields that have no value, and `null` clears a field (a field that cannot be cleared rejects it).
 Two exceptions: on an agent node, send only the fields you change, because sending its agent fields
@@ -99,17 +99,33 @@ the schema. Use `nodes test` to check the saved schema and mappings in either ca
 the pinned value.
 
 **Accessing the current list item:** in a **repeating (list mode) agent** node,
-`{{__item}}` is the whole item and `{{__item.field}}` one field. Pinned inputs on a
-list-mode agent node resolve against the _whole_ upstream output, not the entry, so use
-`{{__item...}}` for anything per-item.
+map a saved Claygent variable without editing its prompt or version. For example, send
+`{"inputMappingConfig":{"contact_name":{"type":"item","path":"$.full_name"}}}`
+to bind `contact_name` to the current item's `full_name`. Use `$` to bind the whole item.
+If you are writing a prompt directly, `{{__item}}` is the whole item and `{{__item.field}}`
+is one field. An upstream reference in `inputSchema` still resolves against the upstream output.
+
+These nodes use top-level `inputMappingConfig`.
+
+- Claygent, Code, Conditional, search, Next Best Action, and workflow function call nodes
+- **Message nodes**
+- **Rep task nodes**
+
+Use `static` for a fixed value,
+`reference` for an expression over bindings in `inputSchema`, or `item` when the node
+supports Repeat and has it enabled. On updates, send just the mappings you want to change.
+Use `{}` to clear mappings. Workflow function calls take the complete mapping object on
+each write. If a Claygent with account context or a Next Best Action node already has
+an account ID binding, omitting it keeps the saved binding.
+Edit mappings for Audiences-managed Claygents in their Audiences settings.
 
 **`sourcePath` syntax** is JSONPath: `$.field`, `$.nested.field`,
 `$.array[0].name`, `$.results[0].properties.hs_email_domain`.
 
 ## Method 2: Action input mapping on tool nodes
 
-Tool nodes (`nodeType: "tool"`) do **not** wire action inputs through
-`inputSchema`. Each action parameter is mapped in the tool's `inputMappingConfig`:
+For Clay action and table-function tool nodes, map each parameter in the tool's
+`inputMappingConfig`. Expressions in those mappings can reference bindings from `inputSchema`:
 
 ```json
 {
@@ -477,6 +493,8 @@ and `$.result.domain`.
 
 ### Output structure of message nodes
 
+Set Message inputs with top-level `inputMappingConfig`. Follow the update and clear rules in Method 1.
+
 A Message node's outputs are under `result`: `$.result.subject` (only when the message has a
 subject), `$.result.bodyMarkdown`, `$.result.bodyHtml` and `$.result.bodyPlainText`. Wire the
 format the destination takes: HTML for an email body, plain text for a LinkedIn note or SMS, and
@@ -487,6 +505,9 @@ Markdown for another AI step. The node's `recentOutputPaths` lists them before i
 ```
 
 ### Output structure of rep task nodes
+
+Set rep task inputs with top-level `inputMappingConfig` and follow the update and clear rules in Method 1.
+Set fixed person linkage with `repTask.personEntityId`.
 
 A rep task node's outputs are under `result`: `$.result.taskId`, `$.result.status`,
 `$.result.created` (false when an earlier attempt of the same step already created the task),

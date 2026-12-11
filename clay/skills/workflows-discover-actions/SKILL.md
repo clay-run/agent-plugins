@@ -155,8 +155,7 @@ provider parameter names. Never update the generated call bindings or hidden chi
    published graph as JSON text. Do not pass the implementation text as a node-creation payload.
    Create a `subworkflow_call` node using the candidate’s `workflowId` as `subworkflowId`;
    wire upstream inputs with `inputSchema` sourceNodeId/sourcePath and map values with `inputMappingConfig`.
-   Top-level `inputMappingConfig` currently supports only `subworkflow_call` nodes, not code or conditional nodes.
-   For tool nodes, keep mappings inside `tools[].inputMappingConfig`.
+   For Clay actions and table functions, put mappings inside `tools[].inputMappingConfig`.
    Do not redefine its schemas or convert it to a `clay_function` tool.
    For table functions (`type: "function"`), inspect the saved candidate’s `inputSchema` and `outputSchema`;
    use `clay functions get <functionId>` before rejecting a promising function or

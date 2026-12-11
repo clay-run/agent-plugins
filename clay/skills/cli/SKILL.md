@@ -64,9 +64,10 @@ else falls through to a prompt.
 
 ## When a command needs approval
 
-When a command answers `approval_required`, nothing has happened yet. Read the `approvals` skill:
-it covers presenting the request, offering "Always allow", and the approval tier. Inside a managed
-Clay session the person decides in Clay instead, and the `clay approvals` commands are unavailable.
+When a command answers `approval_required`, nothing has happened yet. In a managed Clay session,
+the user decides through the approval card in Clay, and the `clay approvals` commands are
+unavailable. In a standalone CLI session, read the `approvals` skill: it covers presenting the
+request, offering "Always allow", and the approval tier.
 
 ## When to use the CLI vs the Public API
 

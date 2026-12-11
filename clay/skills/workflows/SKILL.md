@@ -7,6 +7,12 @@ description: Clay workflows — plan, review, build, and edit automations with t
 
 Before using this skill, read the `clay` entry skill if you haven’t already this session, and follow its access guidance.
 
+For a create or edit request from the workflow sidebar, use the workflow ID and target from
+that message, even if the chat previously discussed another node. When it includes a node ID,
+read the current graph and configure that node, including an existing draft on a create request.
+If the graph shows that the node was deleted, leave it deleted and tell the user why the request
+couldn’t be completed. A create request with only a node type calls for a new node of that type.
+
 When the conversation includes selected workflow nodes from a widget, read the
 current authoritative workflow graph before editing. Reconcile the workflow and
 workspace IDs, revision, and selected node IDs; names and selection order do not
@@ -359,7 +365,8 @@ node instead when the whole message needs research or tools: a Message node's AI
 instructions, the node's inputs, the previous messages it includes and, as its `grounding` allows,
 the account context and the Knowledge Hub.
 
-Declare every variable in `inputSchema`, wired with `sourceNodeId`/`sourcePath`, in the same call:
+Declare every variable in `inputSchema`. Wire it with `sourceNodeId`/`sourcePath` or set a value
+through top-level `inputMappingConfig`. For example:
 
 ```json
 {
@@ -431,8 +438,9 @@ run continues without waiting for it. `repTask.taskType` picks the kind of task:
 - `"email"` (the default): a drafted email that the rep reviews and sends. Clay does not send it.
 - `"call"`: a call the rep places from their task list and logs.
 
-Its inputs have fixed names. Declare the ones you use in `inputSchema`, wired with
-`sourceNodeId`/`sourcePath`:
+Its inputs have fixed names. Declare the ones you use in `inputSchema` and wire them with
+`sourceNodeId`/`sourcePath` or top-level `inputMappingConfig`. Set fixed person linkage with
+`repTask.personEntityId`.
 
 - Email: `recipient_email` and `body_text` (plain text) are required; `subject` and `body_html` are
   optional.
@@ -734,6 +742,33 @@ than retrying or treating it as invalid workflow input. The CLI reports it as
 - Successful and unfinished runs count, including hidden or deleted runs. Failed and
   cancelled runs do not count. Do not calculate remaining allowance from the visible run
   history, which may be filtered or limited by the plan's history window.
+- After starting more than one run on a workflow (a trigger run, a CSV run, a bulk rerun),
+  read its usage with `clay workflows usage <workflowId>` when you report on those runs. Read it
+  only when the run might not fit in the workflow's runs left: when its approval said so (its
+  text includes “Your plan allows”), or when the run started without
+  an approval. Otherwise skip the read and say nothing about run limits. A
+  trigger can keep creating runs after the command returns, and a run counts only once it
+  exists, so read it in one shell command until `used` stops changing. Stop when `used`
+  reaches `limit`, when `runs` is null, or after two identical reads five seconds apart. The
+  loop stops after about a minute, then uses the last read:
+
+  ```bash
+  prev=""
+  for i in $(seq 1 12); do
+    next=$(clay workflows usage <workflowId>) || break
+    out=$next
+    cur=$(echo "$out" | jq -c '.runs | if . == null then null else [.used, .limit] end')
+    if [ "$cur" = "null" ] || echo "$out" | jq -e '.runs.used >= .runs.limit' >/dev/null; then break; fi
+    if [ "$cur" = "$prev" ]; then break; fi
+    prev=$cur; sleep 5
+  done
+  echo "$out"
+  ```
+
+- Say nothing about run limits, runs used, or runs left unless `runs.displayMessage` is
+  present. When it is, show it once, as the last line of the reply. Keep its wording, and
+  make the upgrade link at its end a hyperlink on the text before it, for example
+  `[Upgrade your plan to run more](<url>)`. Keep the full URL, including its attribution.
 - Tests that create workflow runs consume this allowance too. Standalone action/code
   previews do not count toward it. Credits and API rate limits are separate from the workflow
   run allowance.

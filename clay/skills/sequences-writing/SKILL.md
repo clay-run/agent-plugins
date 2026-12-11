@@ -11,6 +11,11 @@ If the `sequences` skill is not already loaded, load it before acting. Use it fo
 
 Treat the supplied sequence strategy and context as the source of truth.
 
+Before drafting or revising outreach in a session with personal memory:
+
+1. Read the personal index with `cat ./memories/user/*/index.md` (the mounted view exposes only the current user). Open any linked notes about writing before composing the draft. If the index is missing, look for relevant notes in the exposed personal directory.
+2. Apply the saved preferences to the draft where the current request leaves room for them. Keep required sequence tokens intact.
+
 ## Cold outbound templates
 
 Build every new cold outbound sequence from `templates.md`: use the templates the `sequences-interview` plan named, or apply its selection rules when there is no plan. Use a different structure only when the user explicitly asks for one.

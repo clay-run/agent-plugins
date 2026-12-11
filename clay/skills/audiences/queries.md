@@ -21,7 +21,9 @@ clay audiences records search-ids --query 'select from companies where domain = 
 ```
 
 Use `records search --query 'select from ...'` when the answer needs record fields.
-For people, companies, and opportunities, read `.data[].recordId` and `.data[].fields`.
+For people, companies, and opportunities, each row has a `recordId` and a `fields` array.
+Select an entry by its stable `id` and read its `value`. A returned entry may have a null value,
+and a field with no entry on that record is omitted.
 A DSL `limit` caps total rows. Each record search page returns up to 300 rows.
 For sorted or unsorted rows, pass `.cursor` verbatim to `--cursor` with the same
 query until it is null.
@@ -161,7 +163,7 @@ disagree, report the uncertainty instead of claiming a verified numeric ranking.
 ```bash
 # After verifying amount is a number or currency field:
 # top 10 won deals and the total count.
-clay audiences records search --query 'select from opportunities where is_won = true order by amount desc limit 10'
+clay audiences records search --query 'select from opportunities where is_won = true order by amount desc limit 10' | jq '.data[].fields[] | select(.id == "amount") | .value'
 clay audiences records search-count --query 'count from opportunities where is_won = true'
 
 # Alphabetically first companies with a domain.

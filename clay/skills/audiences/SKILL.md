@@ -138,8 +138,7 @@ creating a segment instead.
 
 ## Fields
 
-Field ids are what record payloads and filter ASTs key on, and they are scoped
-to an entity type — every subcommand takes `--entity-type`.
+Field IDs identify fields within an entity type. Pass `--entity-type` to list its fields.
 
 ```bash
 clay audiences fields list --entity-type people                       # every field: id, name, dataType, fieldType, hidden
@@ -194,7 +193,9 @@ Anything else is workspace-defined — get its id from `fields list`.
 
 When someone asks for a field on a record identified by email, domain, or another
 field value, use `records search --query` to filter and read the fields in one call. Each person, company, or deal in `.data` has a
-`recordId` and a `fields` map. Use `search-ids` when only IDs are needed and
+`recordId` and a `fields` array of `{id, name, value, type}` objects. Select by field ID because display names can repeat.
+For example, `jq '.data[].fields[] | select(.id == "email") | .value'` reads the email values.
+Use `search-ids` when only IDs are needed and
 `records get` when the IDs are already known.
 
 ```bash
