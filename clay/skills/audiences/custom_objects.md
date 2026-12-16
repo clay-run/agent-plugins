@@ -5,7 +5,7 @@ any of the GTM phrasings in "Recognizing deal language" below.
 
 ## Finding the stakeholders on a deal
 
-For a stakeholder question or the people section of a brief, resolve the company record ID. If you already have the deal, use its linked company ID. Run:
+If you need assigned deal roles for a stakeholder question or brief and the Reps command is available and in scope, resolve the company record ID. If you already have the deal, use its linked company ID. Run:
 
 ```bash
 clay reps accounts deal-contact-roles <accountRecordId>

@@ -32,13 +32,40 @@ name, whether it is on, what it writes to — lives on the trigger definition.
 **Web intent is out of scope.** Read **Current limitations** at the bottom before telling a
 user something cannot be done: it lists every gap with what to do instead.
 
+## Where signals are built
+
+**Check `signalGuide` before creating or editing anything.** It is on `clay signals list`
+output, and decides how this workspace builds signals:
+
+```bash
+clay signals list | jq .signalGuide
+```
+
+- **`true`: the workspace builds signals in the signal guide.** Each signal runs on a signal
+  workflow, and the guide in the app walks through its segments, type, settings and schedule.
+  This file covers that path. `create` builds every signal in the guide, and refuses one the
+  guide cannot build rather than building it another way.
+- **`false`: the workspace has no guide.** It builds classic signals, which can watch a table
+  view as well as audiences. Read `classic-signals.md` before creating one.
+
+A signal built in the guide carries `guide` in `get`, `create`, `update`, `publish`, `pause`,
+and `resume` output: `guide.workflowId` is its workflow, and `guide.url` opens it in the
+guide. Hand the user `guide.url` when they want to review or change the signal in the app.
+
+**A workspace with the guide can still hold classic signals**, created before it had the guide:
+any signal whose `get` output has no `guide`. Reading, pausing, resuming and deleting work the
+same on both. Editing differs, so read **Updating a signal** below before changing one, and
+`classic-signals.md` for the settings only a classic signal has.
+
 ## The commands
 
 ```bash
-clay signals list                          # every signal in the workspace
+clay signals list                          # every signal in the workspace, and whether it has the guide
 clay signals get <triggerDefinitionId>     # one signal, with its filter, schedule, and error
 clay signals create --type T --input JSON  # new signal of a supported type
-clay signals update <triggerDefinitionId>  # rename, re-schedule, re-filter, change per-type settings
+clay signals update <triggerDefinitionId>  # rename, change per-type settings
+clay signals preview <triggerDefinitionId> # check a few records with a guide signal's draft
+clay signals publish <triggerDefinitionId> # publish a signal built in the signal guide, turning it on
 clay signals pause <triggerDefinitionId>   # stop signal running, and stop it spending
 clay signals resume <triggerDefinitionId>  # run signal again on its existing schedule
 clay signals delete <triggerDefinitionId>  # remove signal but keeping the events it captured
@@ -56,17 +83,20 @@ clay signals list | jq '[.data[] | select(.runStatus == "Errored") | .id]'
 Read `clay signals list --help` and `clay signals get --help` for the exact output
 shapes; they are the contract.
 
+**`create`, `update`, `pause`, `resume`, `publish`, and `preview` may answer `approval_required`.**
+Present the request for the user's decision rather than retrying; approving applies it. A held
+`create --activate` has already saved its draft, so rerunning it makes a second signal.
+
+## Pausing, resuming and deleting
+
 `pause` and `resume` return the signal with `runStatus` already updated, so no
 confirming call is needed. They write nothing but the status: schedule, filter,
 and destination are untouched, and setting a status a signal already has changes
 nothing, so a retry after a network failure is safe.
 
-**`create`, `update`, `pause`, and `resume` may answer `approval_required`.** Present the
-request for the user's decision rather than retrying; approving applies it. A held
-table-watching `create` has already made its destination table, so rerunning it makes another.
-
 **Only an Active or Paused signal can be toggled.** Any other `runStatus` —
-`Errored`, `Disabled`, `Testing`, `Preview` — is refused.
+`Errored`, `Disabled`, `Testing`, `Preview` — is refused. A guide draft is in `Testing`: it
+starts with `publish`, not `resume`.
 
 **Pausing is the credit lever.** A paused signal stops checking and stops
 spending — reach for it when a signal costs more than it is worth, rather than
@@ -74,7 +104,7 @@ suggesting deletion.
 
 **Reach for `pause` before `delete`.** Pausing already stops the signal running
 and stops it spending, and it is reversible. Nothing undoes a delete: recreating
-the signal means rebuilding it in the app and starting from a fresh baseline, so
+the signal means rebuilding it and starting from a fresh baseline, so
 the first weeks of coverage are lost again. Confirm with the user before deleting
 something they may only want stopped, and show them `get` output first.
 
@@ -90,7 +120,59 @@ not the history. It is also **not** idempotent: a second delete of the same id
 returns `not_found`, which here means "already gone or never existed", so do not
 read it as confirmation.
 
-## Creating and updating a signal
+## Creating a signal
+
+These steps are for a workspace with the guide. Without it, follow `classic-signals.md`.
+
+1. **Check for a duplicate.** Nothing stops two signals of the same type watching the same
+   records, and each is charged in full. Compare `signal.type` and `input` on
+   `clay signals list` before creating another.
+2. **Pick a type the guide builds:** `JobChange`, `Promotion`, `JobPost`, `News`, `NewHire`,
+   `PersonTopicIntent`, `CompanyTopicIntent`. Any other type is refused, and so is a signal
+   that watches a table: the guide watches audiences only.
+3. **Resolve the segments by id.** `--input` takes `entityType` (`ACCOUNT` / `CONTACT`, not
+   `companies` / `people`) and `segmentIds`: ids from
+   `clay audiences list --entity-type companies|people`, or `["ALL"]` for the whole audience of
+   that entity type. Read the `ALL` warning under **Signals on audiences** first — matching
+   words in a segment name is how the wrong signal gets written. Each segment becomes one
+   trigger on the signal's workflow. A list that includes `ALL` becomes a single trigger on the
+   whole audience, which already covers every saved segment beside it.
+4. **Set the type's own settings** — `filters`, or `providerConfigs` for topic intent — from
+   that type's `--input` shape. See **The settings a type takes** below.
+5. **Pick a budget, as for a workflow.** Run `clay budgets list` first: with one budget, pass it
+   as `--budget-id`; with several, ask the user which one and wait for their answer. Omit it
+   only when the list is empty or `budgets list` fails with `plan_upgrade_required`.
+6. **Leave `--filter` out.** The guide has no detected-event filter, so `create` refuses one.
+   Narrow what the signal looks for with its `filters` instead.
+7. **Create the draft, preview it, then publish.** `create` saves a draft in `Testing`, which
+   checks nothing and spends nothing. Use `preview` to show the user what it would detect, then
+   `publish` once they agree.
+8. **If `create` fails, look for a leftover workflow before retrying.** It builds the workflow
+   first, so a failure after that (an unknown segment id, rejected inputs) leaves a workflow
+   with no signal on it, which `clay signals list` never shows. Find it by the signal's name in
+   `clay workflows list` and delete it with `clay workflows delete`, or a retry leaves a second
+   one.
+
+```bash
+clay signals create --type JobChange --budget-id <budgetId> \
+  --input '{"entityType":"CONTACT","segmentIds":["<segmentId>"]}'
+```
+
+**Pass `--activate` only when the user has already agreed to the signal**, the watched segments
+and their identifier coverage included. It publishes straight away, which starts a check that
+cannot be taken back. `--schedule` applies on publish, so `create` accepts it only with
+`--activate`; otherwise pass it to `publish`.
+
+**Price the signal before publishing it.** Which of the two billing models a type uses decides
+whether cadence matters at all — see **Two billing models** under **Common issues**. For a
+per-record-checked type, cadence multiplies the bill, and a large watched segment on a fast
+cadence is among the most expensive things a workspace can run; narrow the segments before
+slowing the cadence. Omitted, the schedule is the last one published, or the type's own default,
+which differs between types. Some types take only some cadences (topic intent checks weekly at
+the fastest, matching how often its providers refresh); the `--type` values in `create --help`
+list each type's set.
+
+## The settings a type takes
 
 **`clay signals create --help` is the list of creatable types and the authority on each
 one's `--input` shape.** It is generated from the supported set, so it is never out of date;
@@ -98,10 +180,10 @@ anything absent from it is an app job, and passing such a type says so by name r
 failing obscurely. The same goes for `clay signals update --help` and what that type lets you
 change.
 
-Types differ in what they take. The watch — a table view, or audience segments — is common to
-all of them, but the settings beside it are not: one type takes search filters, another a set
-of topic providers. Never carry an `--input` shape from one type to another; read the shape
-for the type in hand, and prefer copying a working signal of that same type:
+Types differ in what they take. The segments are common to all of them, but the settings beside
+them are not: one type takes search filters, another a set of topic providers. Never carry an
+`--input` shape from one type to another; read the shape for the type in hand, and prefer
+copying a working signal of that same type:
 
 ```bash
 clay signals get td_abc123 | jq '.signal.inputs'   # copy this, edit it, feed it back
@@ -113,69 +195,26 @@ exactly-spelled values that a misspelling silently turns into "matches nothing":
 size/revenue buckets. Those closed sets are enumerated in full in `clay signals create --help`,
 under each type's `--input` shape — read the values there rather than recalling them. The two
 vocabularies that page cannot enumerate: topic intent `topicIds`, which
-`clay signals search-topics` resolves (see **Topic intent types** below), and new-hire
+`clay signals search-topics` resolves (see **Topic intent** below), and new-hire
 `job_functions`, which is resolved per workspace — prefer `job_title_keywords` over it.
 
-**Check for a duplicate first.** Nothing stops two signals of the same type watching the same
-records, and each is charged in full. `clay signals list` and compare `signal.type` against
-`input` before creating another.
-
-**Resolve audience ids, never names.** `--input`'s `segmentIds` are ids from
-`clay audiences list --entity-type companies|people`. See the `ALL` warning under **Signals on
-audiences** — matching words in a segment name is how the wrong signal gets written.
-
-**A table-watching signal needs three ids, and only two have a command.** `clay tables list`
-gives `tableId`, `clay tables columns list <tableId>` gives the `fieldId` for the identifier
-field. There is no command for `viewId` — read it off the table's URL in the app, or off
-`input.table.viewId` of an existing signal on the same table:
-
-```bash
-clay signals list | jq -r '.data[] | select(.input.table.id == "t_abc123") | .input.table.viewId'
-```
-
-**A created signal is Paused.** It neither runs nor spends until `clay signals resume <id>`.
-That order is deliberate: read it back, confirm `input` is what you meant, then resume. Pass
-`--activate` only when the watched set and its identifier coverage have already been checked,
-because a check that has run cannot be taken back.
-
-**Price the signal before choosing a cadence.** Which of the two billing models a type uses
-decides whether cadence matters at all — see **Two billing models** under **Common issues**.
-For a per-record-checked type, cadence multiplies the bill and a large watched view on a fast
-cadence is among the most expensive things a workspace can run; narrow the watched view before
-slowing the cadence. Omitted, `--schedule` takes that type's own default, which is not the
-same across types — and some types accept only a subset of the cadences (topic intent checks
-weekly at the fastest, matching how often its providers refresh); the `--type` values in
-`create --help` list each type's set.
-
-**Some types are created with a default filter.** Omitting `--filter` takes it, matching the
-app — job change and promotion start at `confidence >= 90`, which is why a new signal can look
-healthy and still emit less than expected. Passing `--filter` replaces the default rather than
-adding to it.
-
-**`--filter` and a type's own `filters` are two different things, and confusing them is the
-main way a signal ends up watching for the wrong thing.**
-
-- **`--filter`** decides which _detected_ events fire. One flag, the same on every type, and
-  what `get` returns as `filter`.
-- **`filters`**, a key inside `--input` on the types that have one, is the search that decides
-  what the signal looks for in the first place — which hires count for a new-hire signal,
-  which postings for a job-post signal, which articles for a news signal. It lives in
-  `signal.inputs.filters`.
-
-A search `filters` document replaces rather than merges, and the search schemas are large and
-heavily defaulted: a key you leave out is set back to its default, not left as it was. So edit
-a real one rather than composing one from memory:
+**`filters` is the search that decides what the signal looks for** — which hires count for a
+new-hire signal, which postings for a job-post signal, which articles for a news signal. It
+lives in `signal.inputs.filters`. A `filters` document replaces rather than merges, and the
+search schemas are large and heavily defaulted: a key you leave out is set back to its default,
+not left as it was. So edit a real one rather than composing one from memory:
 
 ```bash
 clay signals get td_abc123 | jq '.signal.inputs.filters'   # copy this, edit it, feed it back
 ```
 
-**Topic intent types have their own gate and their own vocabulary trap.** `PersonTopicIntent`
-and `CompanyTopicIntent` are gated separately from the rest of signals, so `create` can fail
-with exit 3 on a workspace where every other type works. Their setting is `providerConfigs` —
-which intent providers to ask, and which of each provider's topics to watch — and its
-`topicIds` come from each provider's own catalog (opaque ids, except bombora's, which are the
-topic names spelled exactly).
+### Topic intent
+
+`PersonTopicIntent` and `CompanyTopicIntent` are gated separately from the rest of signals, so
+`create` can fail with exit 3 on a workspace where every other type works. Their setting is
+`providerConfigs` — which intent providers to ask, and which of each provider's topics to
+watch — and its `topicIds` come from each provider's own catalog (opaque ids, except bombora's,
+which are the topic names spelled exactly).
 
 **Resolve `topicIds` with `clay signals search-topics` — never guess them, and never copy them
 off another signal.** A guessed id validates and then matches nothing, and another signal's
@@ -195,56 +234,57 @@ A provider config without `topicIds` watches every topic that provider tracks, n
 every topic is charged per record on every run, so an omitted topic list is a cost decision,
 not a blank.
 
-Which providers a topic intent signal uses is also fixed at creation, unlike its topics:
-`update` can change the `topicIds` and `tiers` inside each config, but adding or dropping a
-provider is refused because each one keeps its own detection baseline. Choose the provider set
-deliberately at create time — changing it later means a new signal.
+Which providers a topic intent signal uses is fixed at creation, unlike its topics: `update`
+can change the `topicIds` and `tiers` inside each config, but adding or dropping a provider is
+refused because each one keeps its own detection baseline. Choose the provider set deliberately
+at create time — changing it later means a new signal.
 
-**A failed table-watching create leaves something behind, and recovery depends on where it failed.**
-The destination is set up before the signal is validated, and nothing cleans either up.
-Read the error to tell the two apart before retrying:
+## Updating a signal
 
-- **The signal was rejected** — an unknown view, a watched view over the monitoring limit, a
-  rejected filter, missing permissions. No signal exists, so `clay signals list` shows nothing:
-  it lists signals, not tables. Retrying makes a _second destination_, not a second signal.
-  Find the leftover table first. Without `--destination-table` that is a new table named
-  `<Type> Events from <watched table> (<date>)`, which `clay tables list` will show; with
-  `--destination-table` the table you named is now carrying a source that feeds nothing. Remove
-  either in the app.
-- **The signal was created but the command still failed**, on reading it back. The signal
-  exists and runs while the command exits non-zero, so here `clay signals list` does show it —
-  check there before retrying, or you end up with two signals.
+**`update` on a guide signal saves a draft, as the guide's Save does.** A published signal keeps
+checking with what it was published with until `publish` applies the edit, and the guide shows
+the edit as unpublished meanwhile. Say so when you report the update: it is not live yet.
+`--name` alone is saved straight away.
 
-An audiences signal is created in a single step and has no destination table, so neither case
-applies to one.
+**The guide owns a guide signal's schedule, segments, and lack of a detected-event filter**, so
+`update` refuses `--schedule`, `--filter`, `--clear-filter`, and `segmentIds` on one:
 
-**What a signal watches is fixed once created.** No type lets `update` repoint a watched
-table, view, or identifier field — create a new signal and delete the old one. Name, schedule,
-and filter are always editable; beyond those, what `update` accepts is per type and narrower
-than what `create` took, so check `clay signals update --help` rather than assuming a field
-that was settable at creation still is. Run status is on neither verb; `pause` and `resume`
-own it.
+- **Schedule:** pass `--schedule` to `publish`.
+- **Segments:** change them with `clay workflows triggers create` and
+  `clay workflows triggers delete` on `guide.workflowId`, then `publish`.
+- **What it looks for:** change `filters` (or `providerConfigs`) in `--input`.
 
 **`update --input` changes only the keys it names, and replaces each of them whole.** Keys it
-leaves out are untouched, so an update changing `segmentIds` does not disturb `filters` and
-vice versa. `segmentIds` is the one key that requires an audiences signal — a table-based one
-cannot be given audiences to watch.
+leaves out are untouched. Within one key there is no merging, though: read the current `filters`, edit it, send it back
+whole.
 
-Within one key there is no merging, though: a `filters` document replaces the saved search
-outright, and any key absent from the one you send goes back to its default rather than
-keeping its current value. Read the current search, edit it, send it back whole.
+**Where the workspace has the guide, `update --input` hands a classic signal over first** — a
+live audiences signal of a type the guide builds — then saves the edit as its draft. The signal
+stays in the guide from then on, so its edits wait for `publish` too, and its `--filter` and
+`--schedule` belong to the guide. Tell the user before editing one this way. The hand-over can be
+held for approval (`approval_required`); approving it moves the signal but saves no edit, so run
+the same `update` again once it is approved.
 
-**Replacing a filter is how a signal quietly starts or stops emitting.** `update --filter`
-replaces outright rather than merging, and `--clear-filter` removes it. Read the current one
-first:
+Any other classic signal is edited the classic way: see `classic-signals.md`.
 
-```bash
-clay signals get td_abc123 | jq .filter
-```
+**What a signal watches is fixed once created**, except a guide signal's segments. No type
+lets `update` repoint a watched table, view, or identifier field — create a new signal and
+delete the old one. Run status is on neither verb; `pause`, `resume`, and `publish` own it.
+
+## Previewing and publishing
+
+**`preview` checks a few records without publishing.** It runs the signal's draft on the first
+three records of a watched segment, or on `--rows`, through the workflow's test data. A signal
+watching several segments has one trigger per segment: pass `--trigger`. Each record checked
+spends what a check spends, so preview a few, not the segment.
+
+**Publishing starts a check right away** and then runs on its schedule. `publish --schedule`
+sets the cadence; otherwise it keeps the last published one, or the type's default. Publishing
+a signal that is already live applies its unpublished edits.
 
 **A missing or stale identifier silently drops a record.** Nothing reports it, so check
-coverage on the watched view or segments before trusting a new signal — see **The watch
-column is a prerequisite** under **Signal types**.
+coverage on the watched segments before publishing — see **The watch column is a
+prerequisite** under **Signal types**.
 
 ## input is not destinationTable
 
@@ -259,21 +299,21 @@ a table-based signal they are **two different tables**.
 `destinationTable` is null for an audiences-based signal, because its output goes
 back onto the audience entities rather than into a table. It is also null when a
 table-based signal has no destination resolved, so `destinationTable: null` alone
-does not prove a signal is audience-based — check `input`.
+does not prove a signal is audience-based — check `input`. Every guide signal watches
+audiences. Only a classic signal can watch a table: see `classic-signals.md`.
 
 ## Signals on audiences
 
 An audiences-based signal writes its output back to the audience entities as
 **signal activities**. Nothing appears in a table, so don't go looking for one.
 
-**Where the user sees it in the app.** An audiences-based signal is listed only
-under **Companies** (`ACCOUNT`) or **People** (`CONTACT`) → **Data hub** →
-**Signals**. It never appears on the **Signals** page in the main sidebar, which
-lists table-watching signals only. When a user asks where to find, check, or edit
-an audiences-based signal, send them to Data hub for its entity type. If they are
-on the Signals page and can't find it there, that is expected and does not mean
-the signal is missing. A table-watching signal is the reverse: it appears on the
-Signals page and not in Data hub.
+**Where the user sees it in the app.** A guide signal opens at its `guide.url`. Any
+audiences-based signal is also listed under **Companies** (`ACCOUNT`) or **People**
+(`CONTACT`) → **Data hub** → **Signals**. It never appears on the **Signals** page in the main
+sidebar, which lists table-watching signals only. When a user asks where to find, check, or edit
+an audiences-based signal, send them to `guide.url` when it has one, and to Data hub for its
+entity type otherwise. If they are on the Signals page and can't find it there, that is
+expected and does not mean the signal is missing.
 
 Its `input.audiences.segmentIds` are audience ids from `clay audiences list`, and
 `entityType` uses the middle spelling — `ACCOUNT` / `CONTACT`, not
@@ -305,11 +345,12 @@ Work down this list — the first two explain most cases, and both are visible
 without spending anything.
 
 1. **`runStatus`.** Only `Active` and `Preview` run. `Testing`, `Paused`, and
-   `Disabled` do not; `Errored` stopped after a failure.
-2. **`filter`, from `get`.** Job change and promotion signals are created with a
-   default of `confidence >= 90`, so a signal can run correctly and still emit
-   far fewer events than the user expects. A `null` filter is unfiltered; a
-   missing filter is not the same as no filter having been configured.
+   `Disabled` do not; `Errored` stopped after a failure. A guide signal in `Testing` is a
+   draft that was never published.
+2. **The search in `signal.inputs.filters`**, from `get`. News topics, job title keywords,
+   seniority and locations decide what the signal looks for, and a narrow search finds
+   nothing. On a classic signal, the detected-event `filter` is a second layer: see
+   `classic-signals.md`.
 3. **`error`, from `get`.** Populated when `runStatus` is `Errored`.
    `userFriendlyMessage` is what the app shows; `message` is the underlying
    failure.
@@ -321,19 +362,19 @@ without spending anything.
 
 ## Signal types
 
-| `signal.type`            | Fires when                                                  | Watches by                        |
-| ------------------------ | ----------------------------------------------------------- | --------------------------------- |
-| `JobChange`              | A tracked person's current company changes                  | Person LinkedIn URL               |
-| `NewHire`                | A tracked company hires someone matching your criteria      | Company identifier                |
-| `Promotion`              | A tracked person's title advances at their current company  | Person LinkedIn URL               |
-| `JobPost`                | A tracked company opens a job posting matching your filters | Company identifier                |
-| `News`                   | A tracked company appears in news, including funding rounds | Company identifier                |
-| `LinkedinPostMentions`   | Discontinued — a post mentioned your organization           | Organization id + connection      |
-| `PersonTopicIntent`      | A tracked person researches one of your topics              | Person LinkedIn URL               |
-| `CompanyTopicIntent`     | A tracked company researches one of your topics             | Company identifier                |
-| `Custom`                 | An enrichment you configure returns a change                | Any action output                 |
-| `WebsiteVisitorTracking` | A de-anonymized visit hits your website (web intent)        | Tracking script, not a record set |
-| `FakeSignal`             | Internal test type — not created through product flows      | —                                 |
+| `signal.type`            | Fires when                                                  | Watches by                        | In the guide |
+| ------------------------ | ----------------------------------------------------------- | --------------------------------- | ------------ |
+| `JobChange`              | A tracked person's current company changes                  | Person LinkedIn URL               | Yes          |
+| `NewHire`                | A tracked company hires someone matching your criteria      | Company identifier                | Yes          |
+| `Promotion`              | A tracked person's title advances at their current company  | Person LinkedIn URL               | Yes          |
+| `JobPost`                | A tracked company opens a job posting matching your filters | Company identifier                | Yes          |
+| `News`                   | A tracked company appears in news, including funding rounds | Company identifier                | Yes          |
+| `PersonTopicIntent`      | A tracked person researches one of your topics              | Person LinkedIn URL               | Yes          |
+| `CompanyTopicIntent`     | A tracked company researches one of your topics             | Company identifier                | Yes          |
+| `LinkedinPostMentions`   | Discontinued — a post mentioned your organization           | Organization id + connection      | No           |
+| `Custom`                 | An enrichment you configure returns a change                | Any action output                 | No           |
+| `WebsiteVisitorTracking` | A de-anonymized visit hits your website (web intent)        | Tracking script, not a record set | No           |
+| `FakeSignal`             | Internal test type — not created through product flows      | —                                 | No           |
 
 `LinkedinPostMentions` is no longer available: never suggest it, and do not try to create or
 update one — both are refused. A workspace may still hold signals of the type from before,
@@ -350,9 +391,7 @@ check it in the store the signal actually watches, which `input` on `get` tells 
 - **`input.audiences` set** — the records live in Audiences, so
   `clay audiences records search-count` with a `NotEmpty` filter on the identifier
   field gives the fill rate, per the `audiences` skill.
-- **`input.table` set** — the records live in that table, and `input.table.viewId`
-  narrows the watch to one view when it is set, so coverage has to be measured over that
-  view and not the whole table. Read `/tables-cli`.
+- **`input.table` set** — a classic signal watching a table: see `classic-signals.md`.
 
 `signal.inputs` on `get` is the stored per-type configuration, returned as-is — read a
 working signal of a type before assuming its shape.
@@ -396,14 +435,6 @@ acquisitions in my territory", "alert me when a customer launches a product or h
 news", "use funding events to trigger outreach". Fundraising is a `News` topic, not a
 separate type.
 
-### `LinkedinPostMentions`
-
-Recognize "tell me when someone mentions our company on LinkedIn", "track posts talking
-about our product", "who is talking about us" as brand-mention asks — and then do **not**
-reach for this type: it is no longer available (see the note above). Never suggest it, and
-never try to create or update one. If the workspace already has one, reading and managing it
-is fine; for a _new_ brand-mention request, say plainly that no signal covers it anymore.
-
 ### `PersonTopicIntent`
 
 Use when the request is about which tracked _people_ are researching something: "which of my
@@ -418,6 +449,14 @@ Use when the request is about which tracked _accounts_ are researching or in-mar
 in-market right now", "pull third-party intent on my account list", "prioritize accounts
 spiking on <topic>". Account-level intent; the same ask about named individuals is
 `PersonTopicIntent`.
+
+### `LinkedinPostMentions`
+
+Recognize "tell me when someone mentions our company on LinkedIn", "track posts talking
+about our product", "who is talking about us" as brand-mention asks — and then do **not**
+reach for this type: it is no longer available (see the note above). Never suggest it, and
+never try to create or update one. If the workspace already has one, reading and managing it
+is fine; for a _new_ brand-mention request, say plainly that no signal covers it anymore.
 
 ### `Custom`
 
@@ -452,11 +491,10 @@ existing signal's output, not a new signal:
    signal.
 3. **If none fits, ask before creating.** Do not create a signal the user did not ask for —
    propose it and get a yes. Before the create, show them exactly what will exist so they
-   can confirm: the type, what it will watch (table + view + identifier field, or audience
-   segments by id and name), the per-type settings (`filters`, `providerConfigs`, topics),
-   the schedule, the event filter, and how it is charged (see **Two billing models**). Note
-   that it is created Paused and only starts checking — and spending — on
-   `clay signals resume`.
+   can confirm: the type, the audience segments it will watch by id and name, the per-type
+   settings (`filters`, `providerConfigs`, topics), the budget, the schedule it will publish
+   with, and how it is charged (see **Two billing models**). Note that it is created as a draft,
+   and only starts checking — and spending — once it is published.
 
 ## How signals get used
 
@@ -510,7 +548,7 @@ users in practice:
     `PersonTopicIntent`, `CompanyTopicIntent`. These charge for every record examined on
     every run whether or not it produces an event, so a large watched set at a fast
     cadence is one of the most expensive things a workspace can run. Size it as
-    (records in the watched view or segments) × runs per month, and prefer narrowing the
+    (records in the watched segments) × runs per month, and prefer narrowing the
     watched set over slowing the cadence. The two intent types multiply that by each
     selected provider's selected topics (`providerConfigs` in `signal.inputs`), so a
     quiet audience still pays in full and adding a topic is a cost change.
@@ -518,7 +556,10 @@ users in practice:
     emitted, not records scanned, so the record × frequency formula does not apply and
     can be wildly wrong in either direction: a large quiet audience costs little, while a
     small noisy one can cost a lot. Estimate from expected event volume, and treat a
-    loosened event filter as a cost change rather than only a coverage change.
+    loosened search as a cost change rather than only a coverage change.
+- **A guide signal's checks are charged to its workflow's budget**, so a depleted budget
+  blocks them. Check the budget with `clay budgets list` before concluding the signal is
+  broken.
 - **A signal that exhausts its credit limit stays stopped.** An audience signal can
   carry a `creditLimit`, and exhausting it does not throttle the signal — the run sets
   its status to `Paused`, and nothing puts it back. The one automatic credit-cycle
@@ -527,15 +568,9 @@ users in practice:
   cycle: check `runStatus` on the signals they expect to be running, and once the limit
   is raised or the cycle rolls over, `clay signals resume` each paused one. Insufficient
   credits surfaces the same way — at run time, not as a validation error at setup.
-- **The default filter eats events silently** — `confidence >= 90` on job
-  change and promotion (see the checklist). When a user reports "missing"
-  events for changes that really happened, check the filter before the watch.
-- **Restrictive filters look like a broken signal, and there are two layers of
-  them.** The search in `signal.inputs.filters` — news topics, job title
-  keywords, seniority, locations — decides what the signal looks for, and the
-  `filter` from `get` decides which of what it found actually fires. A signal
-  can be healthy and emit nothing because either layer excludes everything, so
-  read both before concluding events are missing, and loosen one at a time so
+- **A narrow search looks like a broken signal.** The search in `signal.inputs.filters`
+  decides what the signal looks for, so a healthy signal can emit nothing because it excludes
+  everything. Read it before concluding events are missing, and loosen one key at a time so
   you can tell which was responsible.
 - **Watching a live segment means the watch list moves.** An audience-based
   signal monitors current segment membership, so records entering the segment
@@ -565,6 +600,9 @@ error’s guidance without constructing a billing URL. Do not retry, recommend s
 the feature. This is separate from a signal pausing after exhausting its credit
 limit or the workspace’s credits; follow the guidance above for those cases.
 
+- `2` on `create` in a workspace with the guide usually means the signal is one the guide
+  cannot build: a table watch, a `--filter`, empty `segmentIds`, or a type it does not build.
+  The message names which. Fix the request; do not look for another way to create it.
 - `3` usually means signals are not enabled for the workspace, or the credential
   cannot read them — a workspace-config answer for the user, not a retry.
 - `6` on `get` most often means a `sig_…` was passed where a `td_…` belongs.
@@ -578,19 +616,18 @@ check whether the caveats elsewhere in this file still hold.
 - **Not every type can be created yet.** `clay signals create --help` lists the ones that
   can; `Custom` and web intent are app-only for now, and `create` refuses them by name. This
   set grows, so read the help rather than a remembered list. `LinkedinPostMentions` is no longer available — see **Signal types**.
-- **`update` is narrower than `create`, per type.** Name, schedule, and filter are always
-  editable; everything else depends on the type, and a watched table, view, or identifier
-  field is fixed for all of them.
+- **`update` is narrower than `create`, per type.** What it accepts depends on the type, and a
+  watched table, view, or identifier field is fixed for all of them.
 - **Web intent (`WebsiteVisitorTracking`) is out of scope entirely.** `list` excludes it
   and every other command refuses it, so these commands never report on or change one at
   all — a web intent question is an app question.
 - **`list` cannot filter or paginate.** It returns every signal in one
   response; narrow with `jq`. There is no server-side filter by type, status,
   or input.
-- **`list` omits the schedule, last run, filter, and error.** The route behind
+- **`list` omits the schedule, last run, filter, error, and `guide`.** The route behind
   it does not carry them, so they come from `get` one signal at a time — an
   N+1 for questions like "which signals are stale?"
-- **No cost, health, or test commands.** The API exposes estimated signal cost,
-  job status, and validation info, but nothing surfaces them yet: size a signal
-  by hand (see **Common issues**), and diagnose from `get`'s `runStatus`,
-  `error`, and `schedule`.
+- **No cost or health commands, and only guide signals can be tested.** The API exposes
+  estimated signal cost, job status, and validation info, but nothing surfaces them yet: size a
+  signal by hand (see **Common issues**), and diagnose from `get`'s `runStatus`, `error`, and
+  `schedule`. `preview` works only on a signal built in the signal guide.

@@ -7,33 +7,35 @@ for these accounts", "which customers…".
 ## Call-content questions
 
 For questions across calls (objections, competitors, topics, or useful recordings),
-use `activities search --activity-types call --query <text>`. To restrict the calls,
+use `activities search --activity-types call --query <text>`. For a specific
+existing account, always restrict search to its calls. To restrict the calls,
 first run `activities list --activity-types call --sources GONG` with the record,
 segment, and date filters you need. Follow its cursor, then pass the returned
 eventIds unchanged to search with `--activity-ids <ids>` (up to 1,000). If there
-are no matching calls, stop; omitting the flag searches the whole workspace.
+are no matching calls, stop this call search. Omitting the flag searches the whole workspace.
 Read matched passages before answering; use `activities get`
 when the passage needs surrounding context or speaker attribution. Missing search
 availability is a limitation, not a negative search result.
 
-## Audiences is the default home for "their" data
+## Choosing a source
 
-When a user mentions people, companies, contacts, leads, accounts, or customers
-without naming a surface, they mean **their workspace's records — Audiences**.
-Go straight to `clay audiences`.
+For research, meeting prep and check-ins about a specific existing account,
+use the `clay` guidance on choosing sources. Check only relevant, permitted
+evidence for missing facts and stop when sufficient. An empty result applies
+only to the lookup that succeeded. Report failed or denied checks separately.
+
+For other requests without a named surface, use these defaults.
 
 | The user means                                    | Surface                                                                                                                                                                                        |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "my/our/their" people, companies, leads, accounts | **Audiences** (`clay audiences`)                                                                                                                                                               |
 | net-new prospects not in the workspace yet        | When `search` is an available CLI command, the `searches` skill (Clay's GTM database)                                                                                                          |
 | net-new results they want kept in Audiences       | When `search` and `routines` are available CLI commands, the `searches` skill, then a routine wrapping an upsert workflow (the `workflows` skill's `audiences.md`, then the `routines` skill). |
-| a named table they built                          | the tables entry-point skill — only when they name one                                                                                                                                         |
-
-Do **not** open `clay tables --help` to answer a question about people or
-companies. Tables are a separate surface holding whatever the user built there;
-they are the right answer only when the user names a table.
+| a named table they built                          | the `tables-cli` skill                                                                                                                                                                         |
 
 ## Read what exists before you enrich
+
+This section applies to enrichment tasks, outside the read-only account research above.
 
 **If the answer could already be a field in Audiences, read it. Only reach for an
 enrichment when the data genuinely isn't there.** Enrichments cost credits and

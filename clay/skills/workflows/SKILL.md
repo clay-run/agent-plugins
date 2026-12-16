@@ -503,10 +503,14 @@ there is no substitute.
 ### Triggers, audiences, and draft vs live
 
 **Triggers** start a workflow (signals, audience segments, schedules, webhooks, Clay tables, CSV
-uploads, Find leads searches). Create/edit them with `clay workflows triggers …`. Clay table
-triggers remain UI-only. A Find leads trigger (`triggerType: "action_source_scheduled"`) runs a
-Clay search and starts one run per record it finds; if a Find leads skill (`workflows-find-leads`)
-is in your catalog, follow it for the `dataSource` shape and how to run the trigger.
+uploads, Find leads searches, third-party sources). Create/edit them with
+`clay workflows triggers …`. Clay table triggers remain UI-only. A Find leads trigger
+(`triggerType: "action_source_scheduled"`) runs a Clay search and starts one run per record it
+finds; if a Find leads skill (`workflows-find-leads`) is in your catalog, follow it for the
+`dataSource` shape and how to run the trigger. The same trigger type runs a third-party source,
+such as a provider search (OpenMart, HG Insights, Bombora) or a pull from the user's CRM,
+warehouse, sheet, feed or API, listed by `clay workflows sources list`; when that skill is in
+your catalog, read its `action-sources.md` before building or editing one.
 
 **Running a workflow from a CSV** (one run per row): a CSV trigger keeps the file linked to the
 trigger node, so the same rows can be run again later. Use the `clay workflows triggers csv`
@@ -743,8 +747,8 @@ than retrying or treating it as invalid workflow input. The CLI reports it as
   cancelled runs do not count. Do not calculate remaining allowance from the visible run
   history, which may be filtered or limited by the plan's history window.
 - After starting more than one run on a workflow (a trigger run, a CSV run, a bulk rerun),
-  read its usage with `clay workflows usage <workflowId>` when you report on those runs. Read it
-  only when the run might not fit in the workflow's runs left: when its approval said so (its
+  read its usage with `clay workflows usage <workflowId>` right after the runs start, before
+  you write anything about them. Read it only when the run might not fit in the workflow's runs left: when its approval said so (its
   text includes “Your plan allows”), or when the run started without
   an approval. Otherwise skip the read and say nothing about run limits. A
   trigger can keep creating runs after the command returns, and a run counts only once it
@@ -766,8 +770,9 @@ than retrying or treating it as invalid workflow input. The CLI reports it as
   ```
 
 - Say nothing about run limits, runs used, or runs left unless `runs.displayMessage` is
-  present. When it is, show it once, as the last line of the reply. Keep its wording, and
-  make the upgrade link at its end a hyperlink on the text before it, for example
+  present. When it is, show it once, as the last line of the turn's final message, after
+  any checks you make on the runs. Don't end the turn without writing that message. Keep its
+  wording, and make the upgrade link at its end a hyperlink on the text before it, for example
   `[Upgrade your plan to run more](<url>)`. Keep the full URL, including its attribution.
 - Tests that create workflow runs consume this allowance too. Standalone action/code
   previews do not count toward it. Credits and API rate limits are separate from the workflow

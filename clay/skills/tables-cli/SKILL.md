@@ -15,9 +15,30 @@ Resolve it to a `t_...` id. Use `clay tables list --filter workbook.id=<wb_...>`
 when the workbook is known (`clay workbooks list`), otherwise `clay tables list` and
 pick by `.name` with `jq`. Do not use `--filter queryEnabled=true` unless you only want
 query-synced tables — it hides the rest. If the user named no table or workbook,
-ask rather than sweeping the workspace.
+ask which to use unless the bounded account lookup below applies.
 
 ID prefixes: `t_` table, `f_` column, `r_` row, `wb_` workbook.
+
+### Bounded account lookup
+
+For research, meeting prep or a check-in about a specific existing account,
+use this read-only lookup only if tables are a plausible source for missing
+facts and the user’s scope permits them. Stop once you have enough evidence.
+
+1. Use known table IDs when available. If discovery is needed, read at most
+   one page of visible metadata with `clay tables list --limit 50` within the
+   permitted scope. Choose up to four relevant tables in total by name or
+   description, such as accounts, contacts, opportunities and customer notes.
+2. Inspect their columns with `clay tables columns get <tableId>`. For each
+   relevant table with a reliable account key, read at most one filtered page,
+   e.g. `clay tables rows list <tableId> --filter f_company=Acme --limit 20`.
+   Use the actual basic column ID and exact account name, domain or linked ID.
+   Skip tables without a usable key. Never sample unfiltered rows, export,
+   enable sync or write data for this lookup.
+3. Cite the records you use. Keep ambiguous accounts separate and ask if
+   needed. Report only what the checks establish, including any page limits,
+   failures or access denials. Never bypass permissions or infer workspace-wide
+   absence from a limited check.
 
 ## Not supported
 

@@ -38,13 +38,25 @@ per-item price only when its applicability and execution count are known. Label 
 as estimates; do not invent ranges, extrapolate from model knowledge, or infer charges or
 refunds from generic success/failure status. Actual charges require accounting evidence.
 
+**A source's price comes from the source catalog.** For what a third-party source costs as a
+workflow trigger, such as OpenMart or HG Insights, read its `pricing` from
+`clay workflows sources list` and quote `credits` with its `unit`: per record the source returns,
+or per run. "Price" in `workflows-find-leads/action-sources.md` explains each field.
+`clay workflows actions search` returns that provider's enrichment prices, not its source prices.
+
 For a workflow, `clay workflows estimate-credits <workflowId>` is a supported per-run estimate:
 it prices each node's configured action, connection, and model the way the editor does,
 native waterfalls included. Add `--node <nodeId>` for one node, such as a waterfall, or
 `--published` for the live version. Quote it as an estimate when `isEstimate` is true. A
 waterfall's figure is the average of its providers' prices, since a run stops at the first
 provider that returns a result. When `hasFanOut` is true, it is a per-item floor. Multiply
-it by a record count only when each record starts one run. Re-run it after editing the
+it by a record count only when each record starts one run. When `expected` is present, the
+workflow has enough recent runs to say what a run usually costs: quote `expected` as the
+average cost per run, based on `sampledRuns` past runs, and the other figures as the most a
+run can cost. `expected.least`, when present, is the least a run costs going by the same
+runs: quote it as the minimum, and say it can read lower than the true floor, because a new
+step, a step that runs once per list item, and a step that charged on only some runs all count
+as 0. Re-run it after editing the
 workflow. A null `estimatedCredits` means a step in scope can't be priced, such as a missing
 action or a waterfall without configured providers: the cost is unknown, not zero, so say
 you cannot reliably estimate it rather than quoting a figure.

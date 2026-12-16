@@ -163,6 +163,22 @@ Clay exposes these core primitives (callable from the plugin/CLI/API):
 | **Workflows**           | Build multi-node automations when an existing routine cannot do the job             |
 | **Tables** (Enterprise) | Query **existing** Clay tables only — you **cannot** create tables programmatically |
 
+### Research, meeting prep and check-ins for a specific existing account
+
+Choose relevant, accessible sources based on the requested facts and
+workspace context. Respect the user’s source restrictions. No source
+or lookup order is required.
+
+Use existing evidence only. Stop when sufficient. If facts are missing,
+check plausible complementary sources within scope before reporting a gap,
+even if an earlier lookup failed or found no matches. Keep reads targeted.
+Don’t enrich, spend credits or modify data.
+
+If a lookup fails or access is denied, say so explicitly. Never interpret
+a failed lookup as evidence that no matching records exist.
+
+### Other requests
+
 Follow this escalation order — reach for the earliest option that fits. Often a request
 uses more than one primitive, and they need to flow together — see Combining primitives.
 
@@ -171,8 +187,7 @@ uses more than one primitive, and they need to flow together — see Combining p
    lookups, and saved segments all live in Audiences, and reading what the workspace
    already has is free and instant. Only move on once you know the data isn't already
    there — searching or enriching first spends the user's money to rediscover data
-   they have. Don't route a question about their own records to the
-   tables entry-point skill; that's a separate surface, and only when the user names a table.
+   they have. Use tables for these requests only when the user names one.
    Unqualified requests for accounts, leads, contacts, or customers start in Audiences.
    Hiring, funding, or job-posting criteria do not make the request net-new. Read the
    relevant existing records and captured signal events without asking the user to
@@ -231,16 +246,18 @@ question about the rest.
 
 | Skill                              | Use it for                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `audiences`                        | Any question about the workspace's own people/companies/deals — counts, fill rates, lookups, and segments. `--entity-type deals` works on `records` and `fields list` only; other commands accepting that flag support only `people`/`companies`. Singular `deal` is invalid. See the audiences skill's command support table. |
+| `audiences`                        | Workspace records for people, companies and deals, such as counts, fill rates, lookups and saved segments. `--entity-type deals` works on `records` and `fields list` only; other commands accepting that flag support only `people`/`companies`. Singular `deal` is invalid. See the audiences skill's command support table. |
 | `sequences`                        | Creating and improving outbound email sequences (formerly campaigns), sequence copy, variants, and analytics. Use it to exclude workflow-added leads from a sequence’s lead list.                                                                                                                                              |
 | `sequences-reporting`              | Reporting emails sent, replies, and bounces for a sequence or across sequences, exporting a sequence’s raw events to CSV, and distinguishing sending activity from Flex enrollment usage.                                                                                                                                      |
 | `ad-syncs`                         | Pushing an audience segment to ad platforms as a custom audience, and checking a sync's status, match rate, or run history.                                                                                                                                                                                                    |
 | `searches`                         | Finding net-new people or companies in Clay's GTM database — prospects and accounts that aren't already in the workspace.                                                                                                                                                                                                      |
 | `searches-advanced`                | Geography, industry, growth, employer history, audiences, counts and other advanced search criteria; full reference and quota/error handling.                                                                                                                                                                                  |
 | `routines`                         | Creating a routine from an existing function/workflow, running a saved routine, and fetching its results.                                                                                                                                                                                                                      |
-| `tables-cli`                       | Reading, querying, and exporting data from an existing Clay table via the CLI (creating tables is not supported).                                                                                                                                                                                                              |
+| `tables-cli`                       | Reading, querying, and exporting existing tables, including targeted lookups when a table is relevant to account research.                                                                                                                                                                                                     |
 | `cli`                              | Ephemeral, programmatic access to Clay capabilities from a shell — run a routine, query a table, search, etc.                                                                                                                                                                                                                  |
+| `users-agent-usage`                | Checking a workspace member’s agent usage and connected platforms, setting or removing their monthly credit limit, or blocking spending. CLI-only, experimental channel.                                                                                                                                                       |
 | `approvals`                        | A `clay` command answered `approval_required` in a standalone CLI session; offering "Always allow" rules and changing the CLI and Clay MCP approval tier. Standalone CLI sessions only.                                                                                                                                        |
+| `users`                            | Finding workspace members, reading their access and agent usage, and changing workspace roles. Experimental CLI only.                                                                                                                                                                                                          |
 | `public-api`                       | Building services and applications on top of Clay over HTTP.                                                                                                                                                                                                                                                                   |
 | `create-clay-app`                  | Building web apps or Chrome extensions with Login with Clay and user OAuth; CLI-only, experimental channel.                                                                                                                                                                                                                    |
 | `workflows`                        | Building and editing Clay workflows via the CLI, including saved views of a workflow’s runs.                                                                                                                                                                                                                                   |

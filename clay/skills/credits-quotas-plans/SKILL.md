@@ -29,8 +29,9 @@ After checking what remains (below), route by what is short:
   There is no top-up for action executions. Do not offer `once`, `auto`, or
   `addCredits`.
 - **`user.balance` short** (when `user.limit` is not null) — the
-  user's personal monthly credit limit. A top-up does not raise it; a workspace admin
-  does, from the MCP page in Clay. It applies only to runs billed to the user, so
+  user’s personal monthly credit limit. A workspace admin can change it on **Agent users**
+  in Clay or with the `users-agent-usage` skill when available in the experimental CLI.
+  A top-up won’t raise it. It applies only to runs billed to the user, so
   mention it as a possible blocker rather than refusing the run on it alone.
 - **Search `quota_exceeded` or period cap exhausted** — use the upgrade link in the
   error’s `message` when it has one; otherwise relay its support, account-admin or

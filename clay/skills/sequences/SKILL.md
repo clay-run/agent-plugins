@@ -56,9 +56,10 @@ These boundaries govern Sequencer work. Do not work around them through another 
 2. State the exact new sequence name.
 3. Run `sequences create --name <name>` once.
 4. Store the returned ID for each later command.
-5. Report creation with the exact sequence name, plus the returned `url` when the response has one, not the internal ID.
+5. If the sequence is for a saved People segment, follow the [Target-selection workflow](#target-selection-workflow) using the new draft ID and set only `leadBaseSegmentId` to the segment’s ID. Reuse the segment ID from the current conversation when available. Use step 6 below for the mutation report.
+6. Report creation with the exact sequence name and the returned `url` when available. If you tried to attach a segment, report whether it was attached. If the update failed, say the saved draft still needs its segment attached.
 
-Creation and each later edit are separate mutations. Make and report them in order. Do not add audience, provider, or lifecycle inputs to creation.
+Creation and each later edit are separate mutations. Run them in order. Do not add audience, provider, or lifecycle inputs to creation.
 
 If creation returns an error, report it and do not retry automatically. Smartlead failure can leave a local sequence that needs manual cleanup.
 

@@ -69,6 +69,15 @@ the user decides through the approval card in Clay, and the `clay approvals` com
 unavailable. In a standalone CLI session, read the `approvals` skill: it covers presenting the
 request, offering "Always allow", and the approval tier.
 
+Some holds are grants rather than replays: the error's `details.mode` is `resubmit`. Approving one
+runs nothing. Once it is approved, re-run the exact command that was held, unchanged, with
+`--approval <details.actionApprovalRequestId>` appended. When
+the held command was part of a longer shell line, re-run the line from the held command on, with the
+flag on that command only, and do not repeat earlier steps that already ran and are not safe to
+repeat (creates, sends); earlier reads are fine. The grant is single-use: a second re-run fails with
+`approval_already_used`, a denial with `approval_denied`, and if the request changed in between with
+`approval_request_changed`; then run the command without the flag to ask again. All exit 1.
+
 ## When to use the CLI vs the Public API
 
 Use the CLI for scripting and agent-driven tasks in a shell. To build a service, app,

@@ -1,6 +1,6 @@
 ---
 name: audiences
-description: Clay Audiences — the workspace's own people, companies, and deals (contacts, leads, accounts, customers). Use for any request about their records when no surface is named, including counts, fill rates, lookups ("how many people have a phone?"), saved segments, and field definitions. Also deal and pipeline questions like largest opportunities, biggest pipeline items, recent wins, closed-won, deal stage, and ACV. Also Data hub enrichment configuration, audience assignments, and parity checks. Also the calls and meetings synced onto those records, such as Gong recordings, and which accounts discussed a topic on their calls.
+description: Clay Audiences — the workspace's own people, companies, and deals (contacts, leads, accounts, customers). Use for questions about these records, including counts, fill rates, lookups ("how many people have a phone?"), saved segments, and field definitions. Also deal and pipeline questions like largest opportunities, biggest pipeline items, recent wins, closed-won, deal stage, and ACV. Also Data hub enrichment configuration, audience assignments, and parity checks. Also the calls and meetings synced onto those records, such as Gong recordings, and which accounts discussed a topic on their calls.
 ---
 
 # Clay Audiences
@@ -12,18 +12,19 @@ records). An **audience** — also called a saved segment — is a named filter 
 one entity type. Nothing is copied into it: it selects records live, so its
 membership changes as records change.
 
+For research, meeting prep and check-ins about a specific existing account,
+follow the source selection guidance in `clay`. Use Audiences when its records
+or activities can supply the requested evidence. Stop when you have enough.
+
 **Audiences is the default home for the workspace's own people and companies.**
-When a user mentions people, companies, contacts, leads, accounts, customers,
-deals, or opportunities without naming a surface, they mean these records —
-start here, not in the tables entry-point skill (a separate surface, right only
-when the user names a table) and not in `search` (net-new prospects that are not
-in the workspace yet).
+For other requests about the workspace’s own people, companies or deals with
+no surface named, start in Audiences. Use Search for net-new prospects.
 
 For Salesforce account ownership, use `clay reps accounts find-owner "<name or Salesforce ID>"` when available. Resolve a named rep before filtering companies by `sfdc_owner_id`; resolve the ID on a company record when asked who owns it. If several people match, ask which one the rep means. Clay workspace membership and CRM ownership are separate directories.
 
-When a rep asks who is involved in a deal, including as part of a meeting brief, use the Reps role lookup when available: resolve the company record ID and run `clay reps accounts deal-contact-roles <accountRecordId>`. Use the matching deal’s recorded assignments when describing its stakeholders. Calls and emails can explain what those people have done.
+When a rep needs evidence of assigned deal roles, including for a meeting brief, use the Reps role lookup if available and in scope: resolve the company record ID and run `clay reps accounts deal-contact-roles <accountRecordId>`. Use the matching deal’s recorded assignments when describing its stakeholders. Calls and emails can explain what those people have done.
 
-For executive meeting prep, read the relevant opportunities together. When an earlier deal explains the current conversation, give its outcome alongside the current deal’s stage and amount in one sentence. Build the meeting ask from the current opportunity’s recorded next step and recent customer commitments. Preserve the action and named participant: if that person is absent, ask the attendees to arrange or support the follow-up with them. When the record gives no next step or sponsor, label your recommendation as a proposal and leave commitment unconfirmed.
+When using opportunity history for executive meeting prep, read the relevant opportunities together. When an earlier deal explains the current conversation, give its outcome alongside the current deal’s stage and amount in one sentence. Build the meeting ask from the current opportunity’s recorded next step and recent customer commitments. Preserve the action and named participant: if that person is absent, ask the attendees to arrange or support the follow-up with them. When the record gives no next step or sponsor, label your recommendation as a proposal and leave commitment unconfirmed.
 
 Read this before any audiences work. Supporting references:
 
@@ -331,8 +332,10 @@ clay audiences activities summary --segment-id audseg_abc --since 2026-08-01 --u
   To restrict search by record, segment, or date, first use `activities list` with
   those filters and `--activity-types call --sources GONG`. Follow pagination, then
   pass the returned eventIds unchanged to `--activity-ids` (up to 1,000). Omitting
-  this flag searches across the workspace. If no calls match the list filters,
-  stop rather than searching without IDs. Returned `recordIds` are company IDs.
+  this flag searches across the workspace. For a specific existing account,
+  search only within its call IDs. If no calls match the list filters,
+  stop this call search rather than searching without IDs.
+  Returned `recordIds` are company IDs.
   If `truncated` is true, lower-ranked calls exceeded the 1 MiB response cap;
   narrow the query or activity IDs to explore further.
   Matches have no speaker names. Fetch a call's details when attribution or more
